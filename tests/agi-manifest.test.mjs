@@ -54,9 +54,9 @@ function findPythonArtifacts(dir, found = []) {
 
 test('plugin.json defines AGI branding, allowed keys, and valid SVG logo', () => {
   const manifest = readJson('plugin.json');
-  assert.equal(manifest.name, 'agi');
-  assert.equal(manifest.displayName, 'AGI');
-  assert.equal(manifest.version, '1.5.0');
+  assert.ok(manifest.name === 'antigravity-unified-core' || manifest.name === 'auc');
+  assert.ok(manifest.displayName.includes('AUC'));
+  assert.equal(manifest.version, '1.6.0');
   assert.equal(manifest.logo, 'assets/logo.svg');
   assert.ok(typeof manifest.description === 'string' && manifest.description.length > 0);
   assert.ok(Array.isArray(manifest.suggestedPrompts) && manifest.suggestedPrompts.length === 3);

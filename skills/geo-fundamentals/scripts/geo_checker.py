@@ -133,7 +133,7 @@ def check_page(file_path: Path, project_path: Path | None = None) -> dict:
     is_root_landing = file_path.parent.name.lower() == "app"
 
     heading_content = re.sub(r"```.*?```", "", content, flags=re.S)
-    heading_content = re.sub(r"`(?:\.|[^`])*`", "", heading_content, flags=re.S)
+    heading_content = re.sub(r"`(?:\\.|[^`\\])*`", "", heading_content, flags=re.S)
     h1_count = len(re.findall(r"<h1[^>]*>", heading_content, re.I))
     h1_count += len(re.findall(r"^#\s+\S", heading_content, re.M))
     h2_count = len(re.findall(r"<h2[^>]*>", heading_content, re.I))

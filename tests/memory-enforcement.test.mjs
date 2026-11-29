@@ -13,6 +13,15 @@ import {
 } from '../hooks/memory-bootstrap.mjs';
 import { evaluateMemoryAndLifecycleGate } from '../hooks/gate-lifecycle.mjs';
 
+const suiteDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-mem-suite-'));
+const origStatePath = process.env.ANTIGRAVITY_CHAIN_STATE_PATH;
+process.env.ANTIGRAVITY_CHAIN_STATE_PATH = path.join(suiteDir, 'lead_tool_chain.json');
+test.after(() => {
+  if (origStatePath !== undefined) process.env.ANTIGRAVITY_CHAIN_STATE_PATH = origStatePath;
+  else delete process.env.ANTIGRAVITY_CHAIN_STATE_PATH;
+  try { fs.rmSync(suiteDir, { recursive: true, force: true }); } catch {}
+});
+
 function makeTempWorkspace() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'agy-mem-test-'));
 }

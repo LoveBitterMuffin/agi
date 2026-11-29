@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
   validateAskQuestion,
@@ -7,6 +9,15 @@ import {
   isSpecArtifactPath,
   isCodeMutationPath
 } from '../hooks/gate-lifecycle.mjs';
+
+const suiteDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-gate-suite-'));
+const origStatePath = process.env.ANTIGRAVITY_CHAIN_STATE_PATH;
+process.env.ANTIGRAVITY_CHAIN_STATE_PATH = path.join(suiteDir, 'lead_tool_chain.json');
+test.after(() => {
+  if (origStatePath !== undefined) process.env.ANTIGRAVITY_CHAIN_STATE_PATH = origStatePath;
+  else delete process.env.ANTIGRAVITY_CHAIN_STATE_PATH;
+  try { fs.rmSync(suiteDir, { recursive: true, force: true }); } catch {}
+});
 
 test('validateAskQuestion strictly checks options count, prefix, and anti-patterns', () => {
   assert.equal(validateAskQuestion({}).allowed, false);
@@ -121,4 +132,12 @@ test('evaluateMemoryAndLifecycleGate handles Gate 0, Gate 1 SPEC, and subagent i
   const slopRes = evaluateMemoryAndLifecycleGate('write_file', slopPayload, approvedCtx);
   assert.equal(slopRes.allowed, false);
   assert.ok(slopRes.reason.includes('Anti-Slop Violation'));
+
+  // AC-04: IDE/SDK tools (create_file, write_to_file, replace_file_content) intercepted
+  const ideWrite = evaluateMemoryAndLifecycleGate('create_file', { toolCall: { args: { filePath: 'c:/repo/src/sdk.js', content: 'export const a = 1;' } } }, baseCtx);
+  assert.equal(ideWrite.allowed, false);
+  assert.ok(ideWrite.reason.includes('Gate 0 Required'));
+
+  const ideTypo = evaluateMemoryAndLifecycleGate('replace_file_content', { toolCall: { args: { filePath: 'c:/repo/src/sdk.js', target: 'let a = 1;', replacement: 'let a = 2;' } } }, baseCtx);
+  assert.equal(ideTypo.allowed, true);
 });

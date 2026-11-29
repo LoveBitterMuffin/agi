@@ -48,7 +48,7 @@ test('Detect-TestCommand identifies Python, Node, Rust, and Go test suites', () 
     // 1. Python pytest.ini
     fs.writeFileSync(path.join(tmp, 'pytest.ini'), '[pytest]\n');
     let res = queryHarness(tmp);
-    assert.equal(res.cmd?.Cmd, 'python -m pytest');
+    assert.equal(res.cmd?.Cmd, 'python -B -m pytest -o dont_write_bytecode=True');
     assert.equal(res.cmd?.Log, 'pytest_full');
 
     // 2. Python pyproject.toml & fast test
@@ -58,7 +58,7 @@ test('Detect-TestCommand identifies Python, Node, Rust, and Go test suites', () 
     fs.mkdirSync(testsDir);
     fs.writeFileSync(path.join(testsDir, 'test_fast.py'), '# fast test\n');
     res = queryHarness(tmp, true);
-    assert.equal(res.cmd?.Cmd, 'python -m pytest tests/test_fast.py');
+    assert.equal(res.cmd?.Cmd, 'python -B -m pytest -o dont_write_bytecode=True tests/test_fast.py');
     assert.equal(res.cmd?.Log, 'pytest_fast');
     fs.unlinkSync(path.join(tmp, 'pyproject.toml'));
     fs.unlinkSync(path.join(testsDir, 'test_fast.py'));

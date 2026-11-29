@@ -37,10 +37,15 @@ function ConvertTo-AsciiSlug {
 }
 
 if ($RootDir) {
-    $repoRoot = [System.IO.Path]::GetFullPath($RootDir)
+    $cwdPath = (Get-Location).ProviderPath
+    $combined = if ([System.IO.Path]::IsPathRooted($RootDir)) { $RootDir } else { Join-Path $cwdPath $RootDir }
+    $repoRoot = [System.IO.Path]::GetFullPath($combined)
 } else {
     $cwd = (Get-Location).ProviderPath
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
     $gitTop = (git -C $cwd rev-parse --show-toplevel 2>$null)
+    $ErrorActionPreference = $prevEap
     $homeNorm = [System.IO.Path]::GetFullPath($HOME).TrimEnd('\', '/')
     $cwdNorm = [System.IO.Path]::GetFullPath($cwd).TrimEnd('\', '/')
     $repoRoot = if ($gitTop -and ([System.IO.Path]::GetFullPath($gitTop).TrimEnd('\', '/') -ne $homeNorm -or $cwdNorm -eq $homeNorm)) { $gitTop } else { $cwd }
@@ -68,6 +73,13 @@ $targetPath = Join-Path $inboxDir $targetFileName
 
 # 2. Run TERA Complexity Estimation
 $teraScript = Join-Path $PSScriptRoot "estimate-complexity.ps1"
+if (-not (Test-Path $teraScript)) {
+    $teraScript = Join-Path $repoRoot ".agents\scripts\estimate-complexity.ps1"
+}
+if (-not (Test-Path $teraScript)) {
+    Write-Host "[FAIL] Missing estimate-complexity.ps1 in $PSScriptRoot or .agents\scripts." -ForegroundColor Red
+    exit 1
+}
 $teraJson = & $teraScript `
     -Description $FeatureName `
     -EstimatedFiles $EstimatedFiles `
@@ -111,9 +123,9 @@ The system SHALL implement the requested capability.
 "@
 }
 
-$specContent = $templateContent -replace '\[Feature Name\]', $FeatureName
-$specContent = $specContent -replace 'SPEC-YYYY-NNN', $specId
-$specContent = $specContent -replace '\[Draft / Approved / In-Progress / Completed\]', "Draft (TERA $($teraJson.TierCode): $($teraJson.Tier))"
+$specContent = $templateContent.Replace('[Feature Name]', $FeatureName)
+$specContent = $specContent.Replace('SPEC-YYYY-NNN', $specId)
+$specContent = $specContent.Replace('[Draft / Approved / In-Progress / Completed]', "Draft (TERA $($teraJson.TierCode): $($teraJson.Tier))")
 
 $teraBlock = @"
 > **TERA Complexity Score:** $($teraJson.ComplexityScore) / 12 ($($teraJson.Tier))  
@@ -123,7 +135,7 @@ $teraBlock = @"
 > **Worktree Isolation:** $(if ($teraJson.WorktreeRequired) { 'Required' } else { 'Standard Workspace' })  
 
 "@
-$specContent = [regex]::Replace($specContent, '(?m)^---$', "---`n`n$teraBlock", 1)
+$specContent = [regex]::Replace($specContent, '(?m)^---\r?$', "---`n`n$teraBlock", 1)
 
 [System.IO.File]::WriteAllText($targetPath, $specContent, $utf8NoBom)
 

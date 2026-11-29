@@ -19,22 +19,31 @@ Write-Host "  OpenSpec Delta-to-Main Synchronizer     " -ForegroundColor Cyan
 Write-Host "==========================================" -ForegroundColor Cyan
 
 if ($RootDir) {
-    $repoRoot = [System.IO.Path]::GetFullPath($RootDir)
+    $cwdPath = (Get-Location).ProviderPath
+    $combined = if ([System.IO.Path]::IsPathRooted($RootDir)) { $RootDir } else { Join-Path $cwdPath $RootDir }
+    $repoRoot = [System.IO.Path]::GetFullPath($combined)
 } else {
     $cwd = (Get-Location).ProviderPath
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
     $gitTop = (git -C $cwd rev-parse --show-toplevel 2>$null)
+    $ErrorActionPreference = $prevEap
     $homeNorm = [System.IO.Path]::GetFullPath($HOME).TrimEnd('\', '/')
     $cwdNorm = [System.IO.Path]::GetFullPath($cwd).TrimEnd('\', '/')
     $repoRoot = if ($gitTop -and ([System.IO.Path]::GetFullPath($gitTop).TrimEnd('\', '/') -ne $homeNorm -or $cwdNorm -eq $homeNorm)) { $gitTop } else { $cwd }
 }
 
 # 1. Resolve SpecFile
+if ($SpecFile -match '[<>|"*?]' -or $SpecFile -match '<[^>]+>') {
+    Write-Host "[FAIL] Spec file path contains unresolved placeholder or invalid characters: $SpecFile" -ForegroundColor Red
+    exit 1
+}
 $resolvedSpecPath = $SpecFile
 if (-not [System.IO.Path]::IsPathRooted($resolvedSpecPath)) {
     $resolvedSpecPath = Join-Path $repoRoot $SpecFile
 }
 
-if (-not (Test-Path $resolvedSpecPath)) {
+if (-not (Test-Path -LiteralPath $resolvedSpecPath)) {
     Write-Host "[FAIL] Spec file not found at: $resolvedSpecPath" -ForegroundColor Red
     exit 1
 }
@@ -43,15 +52,19 @@ $specContent = [System.IO.File]::ReadAllText($resolvedSpecPath, $utf8NoBom)
 $specFileName = Split-Path -Leaf $resolvedSpecPath
 
 # 2. Extract Metadata from Spec Header
-if ($specContent -match '(?m)^\*\*Target Chapter:\*\*\s*`?([^`\r\n]+)`?') {
+if ($specContent -match '(?m)^\*\*Target Chapter:\*\*\s*`?([^`\r\n]+?)`?\s*\r?$') {
     if (-not $TargetChapter) { $TargetChapter = $matches[1].Trim() }
 }
-if ($specContent -match '(?m)^\*\*Target SemVer:\*\*\s*([A-Z]+)') {
-    if (-not $BumpType) { $BumpType = $matches[1].Trim() }
+if ($specContent -match '(?m)^\*\*Target SemVer:\*\*\s*([A-Za-z]+)\r?$') {
+    if (-not $BumpType) { $BumpType = $matches[1].Trim().ToUpperInvariant() }
 }
 
 if (-not $TargetChapter) {
     Write-Host "[FAIL] Target chapter not specified in spec header and not passed via -TargetChapter." -ForegroundColor Red
+    exit 1
+}
+if ($TargetChapter -match '<[^>]+>' -or $TargetChapter -match '[<>|"*?]') {
+    Write-Host "[FAIL] Target chapter contains unresolved placeholder or invalid path characters: $TargetChapter" -ForegroundColor Red
     exit 1
 }
 if (-not $BumpType) { $BumpType = "PATCH" }
@@ -66,7 +79,7 @@ Write-Host "Target Chapter: $TargetChapter" -ForegroundColor White
 Write-Host "SemVer Bump:    $BumpType" -ForegroundColor White
 
 # 3. Extract OpenSpec Requirements
-$reqRegex = '(?ms)^### Requirement:\s*.*?(?=^### Requirement:|\n## [0-9]|\Z)'
+$reqRegex = '(?ms)^### Requirement:\s*.*?(?=^### Requirement:|\r?\n## [0-9]|\Z)'
 $reqMatches = [System.Text.RegularExpressions.Regex]::Matches($specContent, $reqRegex)
 $extractedRequirements = @()
 foreach ($m in $reqMatches) {
@@ -107,7 +120,7 @@ $vaultLineCount = $vaultLines.Count
 $chapterContent = [System.IO.File]::ReadAllText($resolvedChapterPath, $utf8NoBom)
 $newChapterVersion = "unversioned"
 
-if ($chapterContent -match '(?m)^version:\s*(\d+)\.(\d+)\.(\d+)') {
+if ($chapterContent -match '(?m)^version:\s*["'']?(\d+)\.(\d+)\.(\d+)["'']?\s*\r?$') {
     $maj = [int]$matches[1]
     $min = [int]$matches[2]
     $pat = [int]$matches[3]
@@ -115,7 +128,7 @@ if ($chapterContent -match '(?m)^version:\s*(\d+)\.(\d+)\.(\d+)') {
     elseif ($BumpType -eq "MINOR") { $min++; $pat = 0 }
     else { $pat++ }
     $newChapterVersion = "$maj.$min.$pat"
-    $chapterContent = [System.Text.RegularExpressions.Regex]::Replace($chapterContent, '(?m)^version:\s*.*$', "version: $newChapterVersion")
+    $chapterContent = [System.Text.RegularExpressions.Regex]::Replace($chapterContent, '(?m)^version:\s*[^\r\n]*', "version: $newChapterVersion")
 }
 
 $syncSection = @"
@@ -128,6 +141,28 @@ $($extractedRequirements -join "`n`n")
 $chapterContent += "`n$syncSection"
 [System.IO.File]::WriteAllText($resolvedChapterPath, $chapterContent, $utf8NoBom)
 Write-Host "[PASS] Main chapter $TargetChapter updated with requirements and bumped to v$newChapterVersion." -ForegroundColor Green
+
+# 5b. Sync bumped SemVer into memory/Index.md
+$indexPath = Join-Path $repoRoot "memory\Index.md"
+if ($newChapterVersion -ne "unversioned" -and (Test-Path $indexPath)) {
+    $chapterLeaf = Split-Path -Leaf $resolvedChapterPath
+    $chId = if ($chapterContent -match '(?m)^chapter_id:\s*(CH-[0-9]+)\r?$') { $matches[1] } else { "" }
+    $idxLines = [System.IO.File]::ReadAllText($indexPath, $utf8NoBom) -split "\r?\n", -1
+    $idxUpdated = $false
+    for ($i = 0; $i -lt $idxLines.Count; $i++) {
+        $row = $idxLines[$i]
+        if ($row -notmatch '^\s*\|') { continue }
+        $rowMatch = ($row -match ('\[' + [regex]::Escape($chapterLeaf) + '\]')) -or ($chId -and ($row -match ('\|\s*`?' + [regex]::Escape($chId) + '`?\s*\|')))
+        if ($rowMatch -and $row -match '(\|\s*`?)(\d+\.\d+\.\d+)(`?\s*\|)') {
+            $idxLines[$i] = [regex]::Replace($row, '(\|\s*`?)(\d+\.\d+\.\d+)(`?\s*\|)', "`${1}$newChapterVersion`${3}", 1)
+            $idxUpdated = $true
+        }
+    }
+    if ($idxUpdated) {
+        [System.IO.File]::WriteAllText($indexPath, ($idxLines -join "`n"), $utf8NoBom)
+        Write-Host "[PASS] Updated memory/Index.md version for $chapterLeaf to v$newChapterVersion." -ForegroundColor Green
+    }
+}
 
 # 6. Run Memory Audit Verification via PSScriptRoot
 $auditScript = Join-Path $PSScriptRoot "audit-memory.ps1"

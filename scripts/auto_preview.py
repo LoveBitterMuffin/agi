@@ -72,14 +72,22 @@ def start_server(port=3000):
     
     print(f"🚀 Starting preview on port {port}...")
     
+    exec_cmd = cmd
+    if sys.platform == "win32":
+        sh_cmd = shutil.which(cmd[0]) or cmd[0]
+        if sh_cmd.lower().endswith((".cmd", ".bat")):
+            exec_cmd = ["cmd.exe", "/d", "/c", sh_cmd] + cmd[1:]
+        else:
+            exec_cmd = [sh_cmd] + cmd[1:]
+
     with open(LOG_FILE, "w") as log:
         process = subprocess.Popen(
-            cmd,
+            exec_cmd,
             cwd=str(root),
             stdout=log,
             stderr=log,
             env=env,
-            shell=True # Required for npm on windows often, or consistent path handling
+            shell=False
         )
     
     PID_FILE.write_text(str(process.pid))

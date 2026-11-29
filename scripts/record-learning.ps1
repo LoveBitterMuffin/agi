@@ -26,10 +26,15 @@ $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 $OutputEncoding = $utf8NoBom
 
 if ($RootDir) {
-    $repoRoot = [System.IO.Path]::GetFullPath($RootDir)
+    $cwdPath = (Get-Location).ProviderPath
+    $combined = if ([System.IO.Path]::IsPathRooted($RootDir)) { $RootDir } else { Join-Path $cwdPath $RootDir }
+    $repoRoot = [System.IO.Path]::GetFullPath($combined)
 } else {
     $cwd = (Get-Location).ProviderPath
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
     $gitTop = (git -C $cwd rev-parse --show-toplevel 2>$null)
+    $ErrorActionPreference = $prevEap
     $homeNorm = [System.IO.Path]::GetFullPath($HOME).TrimEnd('\', '/')
     $cwdNorm = [System.IO.Path]::GetFullPath($cwd).TrimEnd('\', '/')
     $repoRoot = if ($gitTop -and ([System.IO.Path]::GetFullPath($gitTop).TrimEnd('\', '/') -ne $homeNorm -or $cwdNorm -eq $homeNorm)) { $gitTop } else { $cwd }
@@ -70,25 +75,46 @@ $newBlock = @"
 
 "@
 
-# 3. Bump PATCH SemVer in Frontmatter (safe fallback if missing)
+# 3. Bump PATCH SemVer in Frontmatter (CRLF-safe)
 $newVersion = "unversioned"
-if ($content -match '(?m)^version:\s*(\d+)\.(\d+)\.(\d+)') {
+if ($content -match '(?m)^version:\s*["'']?(\d+)\.(\d+)\.(\d+)["'']?\s*\r?$') {
     $major = [int]$Matches[1]
     $minor = [int]$Matches[2]
     $patch = [int]$Matches[3] + 1
     $newVersion = "$major.$minor.$patch"
-    $content = [System.Text.RegularExpressions.Regex]::Replace($content, '(?m)^version:\s*.*$', "version: $newVersion")
+    $content = [System.Text.RegularExpressions.Regex]::Replace($content, '(?m)^version:\s*[^\r\n]*', "version: $newVersion")
 }
 
-# 4. Insert before Section 4
-$targetHeading = "## 4. Template for Logging New Learnings"
-if ($content.Contains($targetHeading)) {
-    $content = $content.Replace($targetHeading, "$newBlock`n$targetHeading")
+# 4. Insert BEFORE Section 4 Template so get-memory-brief.ps1 surfaces active learnings
+$nl = if ($content.Contains("`r`n")) { "`r`n" } else { "`n" }
+$normBlock = ($newBlock -replace "\r?\n", $nl).TrimEnd("`r", "`n")
+if ($content -match '(?m)^##\s+4\.[^\r\n]*') {
+    $content = [System.Text.RegularExpressions.Regex]::Replace($content, '(?m)(^##\s+4\.[^\r\n]*)', "$normBlock$nl$nl`$1", 1)
+} elseif ($content -match '(?m)^##\s+Template[^\r\n]*') {
+    $content = [System.Text.RegularExpressions.Regex]::Replace($content, '(?m)(^##\s+Template[^\r\n]*)', "$normBlock$nl$nl`$1", 1)
 } else {
-    $content += "`n$newBlock"
+    $content = $content.TrimEnd("`r", "`n") + "$nl$nl$normBlock$nl"
 }
 
 [System.IO.File]::WriteAllText($learningsFile, $content, $utf8NoBom)
+
+# 5. Sync 099_learnings.md version into memory/Index.md if present
+$indexPath = Join-Path $repoRoot "memory\Index.md"
+if ($newVersion -ne "unversioned" -and (Test-Path $indexPath)) {
+    $idxLines = [System.IO.File]::ReadAllText($indexPath, $utf8NoBom) -split "\r?\n", -1
+    $idxUpdated = $false
+    for ($i = 0; $i -lt $idxLines.Count; $i++) {
+        $row = $idxLines[$i]
+        if ($row -notmatch '^\s*\|') { continue }
+        if (($row -match '\[099_learnings\.md\]' -or $row -match '\|\s*`?CH-099`?\s*\|') -and $row -match '(\|\s*`?)(\d+\.\d+\.\d+)(`?\s*\|)') {
+            $idxLines[$i] = [regex]::Replace($row, '(\|\s*`?)(\d+\.\d+\.\d+)(`?\s*\|)', "`${1}$newVersion`${3}", 1)
+            $idxUpdated = $true
+        }
+    }
+    if ($idxUpdated) {
+        [System.IO.File]::WriteAllText($indexPath, ($idxLines -join $nl), $utf8NoBom)
+    }
+}
 
 Write-Host "==========================================" -ForegroundColor Cyan
 Write-Host "  Harness Learning Reflected into Memory   " -ForegroundColor Cyan

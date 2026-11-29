@@ -15,7 +15,14 @@ function Write-Utf8NoBom {
     [System.IO.File]::WriteAllText($Path, $Content, $script:utf8NoBom)
 }
 
-$memoryDir = Join-Path $RootDir "memory"
+$resolvedRoot = if (Test-Path -LiteralPath $RootDir) {
+    (Resolve-Path -LiteralPath $RootDir).Path
+} else {
+    $cwdPath = (Get-Location).ProviderPath
+    $combined = if ([System.IO.Path]::IsPathRooted($RootDir)) { $RootDir } else { Join-Path $cwdPath $RootDir }
+    [System.IO.Path]::GetFullPath($combined)
+}
+$memoryDir = Join-Path $resolvedRoot "memory"
 $logsDir = Join-Path $memoryDir "logs"
 $wikiDir = Join-Path $memoryDir "wiki\chapters"
 $vaultDir = Join-Path $memoryDir "raw\vault"
@@ -28,7 +35,7 @@ $today = (Get-Date).ToString("yyyy-MM-dd")
 
 # 1. Initialize Scaffold if missing or requested
 if ($Init -or (-not (Test-Path $memoryDir))) {
-    Write-Host "Initializing AntiGravity Memory Architecture in $RootDir/memory..." -ForegroundColor Cyan
+    Write-Host "Initializing AntiGravity Memory Architecture in $resolvedRoot/memory..." -ForegroundColor Cyan
     @($logsDir, $wikiDir, $vaultDir, $inboxDir) | ForEach-Object {
         if (-not (Test-Path $_)) { New-Item -ItemType Directory -Path $_ -Force | Out-Null }
     }

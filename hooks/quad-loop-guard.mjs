@@ -5,9 +5,9 @@ import path from 'node:path';
 import process from 'node:process';
 import { isMainModule, readStdinText, resolveWorkspaceRoot, tryParseJson } from './fs-atomic.mjs';
 import { scanTranscriptLifecycle } from './memory-bootstrap.mjs';
-import { getTurnTelemetryState, incrementTurnTelemetryCounter, isKnownSubagent, markFallbackRendered, readChainState, resetChainState, updateConversationState } from './tool-chain-state.mjs';
+import { getTurnTelemetryState, incrementTurnTelemetryCounter, isKnownSubagent, markFallbackRendered, readChainState, resetChainState, updateConversationState, updateTelemetrySnapshot } from './tool-chain-state.mjs';
 
-const WORK_TOOLS = new Set(['invoke_subagent', 'write_file', 'edit_file', 'run_command']);
+const WORK_TOOLS = new Set(['invoke_subagent', 'write_file', 'edit_file', 'run_command', 'create_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content']);
 const CARD_MARKERS = ['Quad-Loop Execution Telemetry', '[Loop 1', '[Loop 2', '[Loop 3', '[Loop 4'];
 const SUBAGENT_DENY_REASON = "Quad-Loop Telemetry Gate: Output '### 🔄 Quad-Loop Execution Telemetry' (Loops 1-4) in chat BEFORE calling invoke_subagent.";
 const STOP_CONTINUE_REASON = "Quad-Loop Telemetry Gate: Output '### 🔄 Quad-Loop Execution Telemetry' summarizing Loops 1-4 before concluding this stage.";
@@ -18,9 +18,8 @@ const isStepType = (s, t) => { const u = String(s?.type || '').toUpperCase(); re
 const stepText = (s) => typeof s?.content === 'string' ? s.content : (Array.isArray(s?.content) ? s.content.map((p) => p?.text || '').join('\n') : String(s?.text ?? s?.userInput ?? ''));
 const stepCalls = (s) => Array.isArray(s?.tool_calls) ? s.tool_calls : (Array.isArray(s?.toolCalls) ? s.toolCalls : []);
 const callName = (tc) => bareName(typeof tc === 'string' ? tc : (tc?.name ?? tc?.tool_name ?? tc?.toolName ?? tc?.function?.name ?? ''));
-const callArgs = (tc) => (tc && typeof tc === 'object' ? (tc.args ?? tc.arguments ?? tc.tool_args ?? {}) : {});
 const hasWorkTool = (s) => stepCalls(s).some((tc) => WORK_TOOLS.has(callName(tc)));
-const HELPERS = { isStepType, stepText, stepCalls, callName, callArgs };
+const HELPERS = { isStepType, stepText, stepCalls, callName, callArgs: (tc) => tc?.args ?? tc?.arguments ?? {} };
 
 function parseBufLines(buf, baseOffset) {
   const out = [];
@@ -43,8 +42,7 @@ function readTailSteps(transcriptPath, needle = '') {
     for (let win = 262144; ; win *= 2) {
       const start = Math.max(0, size - win), buf = Buffer.alloc(size - start);
       fs.readSync(fd, buf, 0, buf.length, start);
-      const rows = parseBufLines(buf, start);
-      const hasUi = rows.some((r) => isStepType(r.step, 'USER_INPUT'));
+      const rows = parseBufLines(buf, start), hasUi = rows.some((r) => isStepType(r.step, 'USER_INPUT'));
       const hasMatch = !needle || rows.some((r) => isStepType(r.step, 'USER_INPUT') && stepText(r.step).trim() === needle);
       if ((hasUi && (hasMatch || win >= 2097152)) || start === 0) return rows.length > 0 ? rows : null;
     }
@@ -64,12 +62,7 @@ export function inspectTurnTranscript(transcriptPath, lastUserInput = '') {
   const startIdx = matchIdx >= 0 ? matchIdx : lastIdx, turnRows = startIdx >= 0 ? rows.slice(startIdx + 1) : [];
   const plannerRows = turnRows.filter((r) => isStepType(r.step, 'PLANNER_RESPONSE'));
   const combined = plannerRows.map((r) => stepText(r.step)).join('\n'), anchor = startIdx >= 0 ? rows[startIdx] : null;
-  return {
-    available: true, hasCard: CARD_MARKERS.every((m) => combined.includes(m)), hasWork: turnRows.some((r) => hasWorkTool(r.step)),
-    hasGate3Table: /\bAC-\d+/i.test(combined) && /\b(?:PASSED|FAILED|PASS|FAIL)\b/i.test(combined), ...scanTranscriptLifecycle(rows, HELPERS),
-    plannerCount: plannerRows.length, lastPlannerOffset: plannerRows.length > 0 ? plannerRows[plannerRows.length - 1].offset : null,
-    turnAnchor: anchor ? String(anchor.step.step_index ?? anchor.step.created_at ?? anchor.offset) : ''
-  };
+  return { available: true, hasCard: CARD_MARKERS.every((m) => combined.includes(m)), hasWork: turnRows.some((r) => hasWorkTool(r.step)), hasGate3Table: /\bAC-\d+/i.test(combined) && /\b(?:PASSED|FAILED|PASS|FAIL)\b/i.test(combined), ...scanTranscriptLifecycle(rows, HELPERS), plannerCount: plannerRows.length, lastPlannerOffset: plannerRows.length > 0 ? plannerRows[plannerRows.length - 1].offset : null, turnAnchor: anchor ? String(anchor.step.step_index ?? anchor.step.created_at ?? anchor.offset) : '' };
 }
 
 function readIncidentCount(payload = {}) {
@@ -96,13 +89,18 @@ export const buildFallbackMarkdownCard = ({ chainCalls = 0, incidentsCount = 0, 
 
 export function evaluatePreInvocation(payload = {}) {
   const { convId, userInput, transcript, telem } = parseContext(payload);
-  if (transcript.hasCard) return {};
-  const chainCalls = readChainState().conversations?.[convId]?.consecutiveCalls ?? 0, ctx = { chainCalls, incidentsCount: readIncidentCount(payload), stopRetries: telem.stopTelemetryRetries, subagentDenies: telem.subagentCardGateDenies }, reminder = buildTelemetryReminder(ctx);
-  if (telem.stopTelemetryRetries >= 1 && !telem.fallbackRendered) {
-    markFallbackRendered({ conversationId: convId, lastUserInput: userInput, turnAnchor: transcript.turnAnchor });
-    return { injectSteps: [{ ephemeralMessage: reminder }, { systemMessage: { systemMessage: '', metadata: { user_markdown: buildFallbackMarkdownCard(ctx) } } }] };
-  }
-  return { injectSteps: [{ ephemeralMessage: reminder }] };
+  if (transcript.hasCard || telem.fallbackRendered) return {};
+  const state = readChainState(), chainCalls = state.conversations?.[convId]?.consecutiveCalls ?? 0;
+  const ctx = { chainCalls, incidentsCount: readIncidentCount(payload), stopRetries: telem.stopTelemetryRetries, subagentDenies: telem.subagentCardGateDenies };
+  const reminder = buildTelemetryReminder(ctx);
+  const sig = `${reminder}|${Boolean(telem.gate0Passed)}:${Boolean(telem.specDrafted)}:${Boolean(telem.specApproved)}`;
+  const prevSig = state.subagentConversations?.[convId]?.lastInjectedMessage ?? telem.lastInjectedMessage ?? '';
+  const needFallback = telem.stopTelemetryRetries >= 1;
+  if (!needFallback && prevSig === sig) return {};
+  updateTelemetrySnapshot(convId, { lastInjectedMessage: sig, telemetryUserInput: userInput, lastTurnAnchor: transcript.turnAnchor, ...(needFallback ? { fallbackRendered: true } : {}) });
+  const steps = [{ systemMessage: { systemMessage: reminder } }];
+  if (needFallback) steps.push({ systemMessage: { systemMessage: '', metadata: { user_markdown: buildFallbackMarkdownCard(ctx) } } });
+  return { injectSteps: steps };
 }
 
 export function evaluatePreSubagent(payload = {}) {
@@ -119,12 +117,13 @@ export function evaluatePreSubagent(payload = {}) {
 }
 
 export function evaluateStop(payload = {}) {
-  const { convId, userInput, transcript, telem } = parseContext(payload), isSub = isKnownSubagent(payload, readChainState()), isNoTool = payload?.terminationReason === 'NO_TOOL_CALL';
-  if (isNoTool && transcript.available && transcript.hasWork && !transcript.hasCard && telem.stopTelemetryRetries < 1) {
+  const { convId, userInput, transcript, telem } = parseContext(payload), isSub = isKnownSubagent(payload, readChainState());
+  const term = String(payload?.terminationReason || '').toLowerCase(), isNormalStop = term === 'no_tool_call' || term === 'model_stop';
+  if (isNormalStop && transcript.available && transcript.hasWork && !transcript.hasCard && telem.stopTelemetryRetries < 1) {
     incrementTurnTelemetryCounter({ conversationId: convId, lastUserInput: userInput, turnAnchor: transcript.turnAnchor, field: 'stopTelemetryRetries' });
     return { decision: 'continue', reason: STOP_CONTINUE_REASON };
   }
-  if (isNoTool && !isSub && telem.hasCodeMutation && (!transcript.hasGate3Table || !telem.memoryAudited) && telem.stopGate3Retries < 1) {
+  if (isNormalStop && !isSub && telem.hasCodeMutation && (!transcript.hasGate3Table || !telem.memoryAudited) && telem.stopGate3Retries < 1) {
     incrementTurnTelemetryCounter({ conversationId: convId, lastUserInput: userInput, turnAnchor: transcript.turnAnchor, field: 'stopGate3Retries' });
     return { decision: 'continue', reason: GATE3_CONTINUE_REASON };
   }
@@ -133,7 +132,6 @@ export function evaluateStop(payload = {}) {
 }
 
 export const evaluatePostInvocation = (payload = {}) => ({ injectSteps: [], terminationBehavior: '' });
-
 async function main() {
   const idx = process.argv.indexOf('--event'), event = idx >= 0 ? process.argv[idx + 1] : '', payload = tryParseJson((await readStdinText()).trim() || '{}', {});
   if (event === 'pre-invocation') { process.stdout.write(JSON.stringify(evaluatePreInvocation(payload))); return 0; }
@@ -141,10 +139,10 @@ async function main() {
   if (event === 'stop') { process.stdout.write(JSON.stringify(evaluateStop(payload))); return 0; }
   if (event === 'pre-subagent') {
     const res = evaluatePreSubagent(payload);
-    process.stdout.write(JSON.stringify({ decision: res.decision, ...(res.reason ? { reason: res.reason } : {}) }));
-    if (!res.allowed) { console.error(res.reason); return 2; }
-  } else process.stdout.write('{}');
+    console.log(JSON.stringify({ decision: res.decision, ...(res.reason ? { reason: res.reason } : {}) }));
+    return 0;
+  }
+  process.stdout.write('{}');
   return 0;
 }
-
 if (isMainModule(import.meta.url)) process.exitCode = await main();

@@ -1,82 +1,88 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
   <defs>
-    <linearGradient id="coreCyanTop" x1="128" y1="87" x2="92" y2="108" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#22D3EE"/>
-      <stop offset="100%" stop-color="#06B6D4"/>
+    <!-- Background Radial Glow -->
+    <radialGradient id="bgGlow" cx="128" cy="128" r="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A" stop-opacity="0.95"/>
+      <stop offset="70%" stop-color="#020617" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="1"/>
+    </radialGradient>
+
+    <!-- Core Gradients -->
+    <linearGradient id="aucCyan" x1="64" y1="64" x2="192" y2="192" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#0284C7"/>
+      <stop offset="100%" stop-color="#0369A1"/>
     </linearGradient>
-    <linearGradient id="coreIndigoLeft" x1="92" y1="128" x2="128" y2="128" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#4F46E5"/>
-      <stop offset="100%" stop-color="#06B6D4"/>
+
+    <linearGradient id="aucViolet" x1="192" y1="64" x2="64" y2="192" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C084FC"/>
+      <stop offset="50%" stop-color="#9333EA"/>
+      <stop offset="100%" stop-color="#6B21A8"/>
     </linearGradient>
-    <linearGradient id="coreVioletTop" x1="128" y1="87" x2="164" y2="108" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#A78BFA"/>
-      <stop offset="100%" stop-color="#6366F1"/>
+
+    <linearGradient id="aucGold" x1="128" y1="80" x2="128" y2="176" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FCD34D"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
     </linearGradient>
-    <linearGradient id="coreIndigoRight" x1="164" y1="128" x2="128" y2="128" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#4F46E5"/>
-      <stop offset="100%" stop-color="#8B5CF6"/>
+
+    <linearGradient id="ringGlow" x1="32" y1="128" x2="224" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.8"/>
+      <stop offset="50%" stop-color="#818CF8" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#C084FC" stop-opacity="0.8"/>
     </linearGradient>
-    <linearGradient id="coreBaseLeft" x1="92" y1="148" x2="128" y2="169" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#4F46E5"/>
-      <stop offset="100%" stop-color="#6366F1"/>
-    </linearGradient>
-    <linearGradient id="coreBaseRight" x1="128" y1="148" x2="164" y2="169" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#6366F1"/>
-      <stop offset="100%" stop-color="#4F46E5"/>
-    </linearGradient>
-    <linearGradient id="orbitCyan" x1="144.86" y1="44.55" x2="140.4" y2="214.51" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#06B6D4"/>
-      <stop offset="55%" stop-color="#6366F1"/>
-      <stop offset="100%" stop-color="#4F46E5"/>
-    </linearGradient>
-    <linearGradient id="orbitViolet" x1="191.84" y1="184.32" x2="46.88" y2="95.49" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#8B5CF6"/>
-      <stop offset="55%" stop-color="#6366F1"/>
-      <stop offset="100%" stop-color="#06B6D4"/>
-    </linearGradient>
-    <linearGradient id="orbitIndigo" x1="47.3" y1="155.12" x2="196.72" y2="74" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#4F46E5"/>
-      <stop offset="55%" stop-color="#8B5CF6"/>
-      <stop offset="100%" stop-color="#22D3EE"/>
-    </linearGradient>
-    <linearGradient id="nodeCyan" x1="122" y1="32" x2="134" y2="44" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#22D3EE"/>
-      <stop offset="100%" stop-color="#0891B2"/>
-    </linearGradient>
-    <linearGradient id="nodeViolet" x1="200" y1="167" x2="212" y2="179" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#A78BFA"/>
-      <stop offset="100%" stop-color="#7C3AED"/>
-    </linearGradient>
-    <linearGradient id="nodeIndigo" x1="44" y1="167" x2="56" y2="179" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#818CF8"/>
-      <stop offset="100%" stop-color="#4F46E5"/>
-    </linearGradient>
+
+    <filter id="coreBloom" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
   </defs>
-  <g stroke="#6366F1" stroke-width="6" stroke-linecap="round" stroke-opacity="0.45">
-    <path d="M 115.6 214.51 A 90 45 -90 0 1 111.14 44.55"/>
-    <path d="M 59.28 74 A 90 45 30 0 1 208.7 155.12"/>
-    <path d="M 209.12 95.49 A 90 45 150 0 1 64.16 184.32"/>
+
+  <!-- Deep Cosmic Badge Foundation -->
+  <rect x="8" y="8" width="240" height="240" rx="48" fill="url(#bgGlow)" stroke="#1E293B" stroke-width="2"/>
+
+  <!-- Antigravity Kinetic Orbital Field -->
+  <g stroke="url(#ringGlow)" stroke-width="2.5" stroke-linecap="round" fill="none" opacity="0.65">
+    <!-- Primary Orbit (60 deg tilt) -->
+    <ellipse cx="128" cy="128" rx="88" ry="34" transform="rotate(-28 128 128)"/>
+    <!-- Counter Orbit (-60 deg tilt) -->
+    <ellipse cx="128" cy="128" rx="88" ry="34" transform="rotate(32 128 128)"/>
   </g>
-  <g>
-    <path d="M 128 87 L 92 108 L 128 102 Z" fill="url(#coreCyanTop)"/>
-    <path d="M 92 108 L 92 118 L 128 109 L 128 102 Z" fill="url(#coreIndigoLeft)"/>
-    <path d="M 128 87 L 164 108 L 128 102 Z" fill="url(#coreVioletTop)"/>
-    <path d="M 164 108 L 164 118 L 128 109 L 128 102 Z" fill="url(#coreIndigoRight)"/>
-    <path d="M 128 117 L 117 128 L 128 139 Z" fill="#22D3EE"/>
-    <path d="M 128 117 L 139 128 L 128 139 Z" fill="#8B5CF6"/>
-    <path d="M 92 138 L 92 148 L 128 154 L 128 147 Z" fill="url(#coreIndigoLeft)"/>
-    <path d="M 92 148 L 128 169 L 128 154 Z" fill="url(#coreBaseLeft)"/>
-    <path d="M 164 138 L 164 148 L 128 154 L 128 147 Z" fill="url(#coreIndigoRight)"/>
-    <path d="M 164 148 L 128 169 L 128 154 Z" fill="url(#coreBaseRight)"/>
+
+  <!-- Orbital Node Anchors -->
+  <circle cx="56" cy="94" r="4.5" fill="#38BDF8" filter="url(#coreBloom)"/>
+  <circle cx="200" cy="162" r="4.5" fill="#C084FC" filter="url(#coreBloom)"/>
+  <circle cx="188" cy="84" r="3.5" fill="#818CF8"/>
+  <circle cx="68" cy="172" r="3.5" fill="#818CF8"/>
+
+  <!-- Central Antigravity Unified Core (Hexagonal Prism / Levitating Core) -->
+  <g filter="url(#coreBloom)">
+    <!-- Top Isometric Facet (Cyan Apex) -->
+    <polygon points="128,68 166,90 128,112 90,90" fill="url(#aucCyan)" opacity="0.95"/>
+    
+    <!-- Left Isometric Facet (Deep Indigo Shadow) -->
+    <polygon points="90,90 128,112 128,162 90,140" fill="#0C4A6E" opacity="0.9"/>
+    
+    <!-- Right Isometric Facet (Violet Dimension) -->
+    <polygon points="128,112 166,90 166,140 128,162" fill="url(#aucViolet)" opacity="0.9"/>
+
+    <!-- Inner Quantum Core (Levitating Diamond Core) -->
+    <polygon points="128,102 144,124 128,146 112,124" fill="url(#aucGold)"/>
+    <circle cx="128" cy="124" r="4" fill="#FFFFFF"/>
   </g>
-  <g stroke-width="7" stroke-linecap="round">
-    <path d="M 144.86 44.55 A 90 45 -90 0 1 140.4 214.51" stroke="url(#orbitCyan)"/>
-    <path d="M 191.84 184.32 A 90 45 30 0 1 46.88 95.49" stroke="url(#orbitViolet)"/>
-    <path d="M 47.3 155.12 A 90 45 150 0 1 196.72 74" stroke="url(#orbitIndigo)"/>
+
+  <!-- Geometric Structural Accents -->
+  <g stroke="#38BDF8" stroke-width="1.5" stroke-linecap="round" opacity="0.8">
+    <line x1="128" y1="52" x2="128" y2="64"/>
+    <line x1="128" y1="166" x2="128" y2="178"/>
+    <line x1="78" y1="148" x2="86" y2="142"/>
+    <line x1="178" y1="148" x2="170" y2="142"/>
   </g>
-  <g>
-    <circle cx="128" cy="38" r="8" fill="url(#nodeCyan)"/>
-    <circle cx="205.94" cy="173" r="8" fill="url(#nodeViolet)"/>
-    <circle cx="50.06" cy="173" r="8" fill="url(#nodeIndigo)"/>
+
+  <!-- Modern Monogram Subtitle Typography "AUC" -->
+  <g fill="#F8FAFC" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="700" font-size="14" letter-spacing="4">
+    <text x="130" y="212" text-anchor="middle" fill="#E2E8F0">AUC</text>
+  </g>
+  <g fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="500" font-size="8" letter-spacing="1.5">
+    <text x="129" y="226" text-anchor="middle" fill="#64748B">ANTIGRAVITY CORE</text>
   </g>
 </svg>

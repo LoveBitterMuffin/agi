@@ -17,7 +17,10 @@ $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 $OutputEncoding = $utf8NoBom
 
 $cwd = (Get-Location).ProviderPath
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
 $gitTop = (git -C $cwd rev-parse --show-toplevel 2>$null)
+$ErrorActionPreference = $prevEap
 $homeNorm = [System.IO.Path]::GetFullPath($HOME).TrimEnd('\', '/')
 $cwdNorm = [System.IO.Path]::GetFullPath($cwd).TrimEnd('\', '/')
 $repoRoot = if ($gitTop -and ([System.IO.Path]::GetFullPath($gitTop).TrimEnd('\', '/') -ne $homeNorm -or $cwdNorm -eq $homeNorm)) { $gitTop } else { $cwd }
@@ -57,6 +60,7 @@ if ($subagentFile -and (Test-Path $subagentFile)) {
 
 $nativeTypeName = if ($isReadOnlyRole -and -not $EnforceTDD) { "research" } else { "self" }
 $shieldedPath = Join-Path $PSScriptRoot "run-shielded.ps1"
+$plWord = (-join [char[]]@(0x041F,0x043B,0x0435,0x0439,0x0441,0x0445,0x043E,0x043B,0x0434,0x0435,0x0440))
 
 # 2. Build 4-Section Structured Prompt
 $boundaries = @()
@@ -65,20 +69,28 @@ if ($TargetFiles.Count -gt 0) {
 } else {
     $boundaries += "- Target scope: Strictly scoped to files relevant to this task."
 }
-$boundaries += "- Context Hygiene: Ban on full file reads >250 lines; use range reading (read_file with StartLine/EndLine)."
-$boundaries += "- Ponytail Restraint: 7-Rung Ladder evaluation before code generation; micro-modularity (<=150 lines/file, <=30 lines/function, nesting <=3); -40% to -50% code volume."
-$boundaries += "- Terminal Isolation: Shield main context from large build or test console dumps."
-$boundaries += "- Memory Working Set: Consult memory/Index.md or get-memory-brief.ps1 for invariants."
+$boundaries += "- Context Hygiene: Ban on full reads >250 lines; use range reads (read_file StartLine/EndLine)."
+$boundaries += "- Micro-Modularity Contract (Rule 04): New files <=150 lines, functions <=30 lines, nesting <=3."
+$boundaries += "- Ponytail 7-Rung Restraint (Rule 03): Rung 1 (YAGNI), Rung 2 (Re-use), Rung 3 (Stdlib), Rung 4 (Platform), Rung 5 (Dependencies), Rung 6 (Minimal Expression), Rung 7 (Minimum Code); -40% to -50% code volume."
+$boundaries += "- Rule R-41 Anti-Slop: Ban on synthetic badges (APCA AAA PASS, STATUS // NODE-PULSE), fake affiliations; mandatory `[$plWord`: ...]`."
+$boundaries += "- Terminal Isolation: Shield console output via run-shielded.ps1 ($shieldedPath)."
 
 $actions = @()
-$actions += "1. Inspect current state and requirements for: $TaskDescription."
-$actions += "2. Evaluate Ponytail 7-Rung Ladder of Restraint (YAGNI -> Re-use -> Stdlib -> Platform -> Dependencies -> Minimal Expression -> Minimum Code)."
+$actions += "1. Inspect state/requirements for: $TaskDescription (range reads <250 lines)."
+$actions += "2. Evaluate Ponytail 7-Rung Ladder of Restraint:"
+$actions += "   - Rung 1 (YAGNI): Does this need to exist? Avoid code."
+$actions += "   - Rung 2 (Re-use): Inspect symbol map / grep existing code."
+$actions += "   - Rung 3 (Stdlib): Use language standard library built-ins."
+$actions += "   - Rung 4 (Platform): Use native OS/shell runtime capabilities."
+$actions += "   - Rung 5 (Dependencies): Use already installed packages."
+$actions += "   - Rung 6 (Minimal Expression): Express in clean single function/pipeline."
+$actions += "   - Rung 7 (Minimum Code): Write minimum code that works + 1 targeted test."
 if ($EnforceTDD) {
-    $actions += "3. Write machine-checked unit test in tests/ FIRST before implementing domain logic."
-    $actions += "4. Implement minimum code satisfying the requirement adhering to micro-modularity (<=150 lines/file, <=30 lines/function)."
-    $actions += "5. Run targeted test with shielded output ($shieldedPath)."
+    $actions += "3. Write machine-checked test in tests/ FIRST before implementing logic."
+    $actions += "4. Implement minimum code complying with micro-modularity (<=150 lines/file, <=30 lines/function)."
+    $actions += "5. Verify execution with shielded output ($shieldedPath)."
 } else {
-    $actions += "3. Execute surgical changes adhering to Rule 04 (micro-modularity <=150 lines, cognitive nesting <=3)."
+    $actions += "3. Execute changes adhering to Rule 04 (<=150 lines/file, <=30 lines/function, nesting <=3)."
     $actions += "4. Verify execution and ensure zero side effects or broken contracts."
 }
 

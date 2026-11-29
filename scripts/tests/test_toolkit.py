@@ -157,7 +157,7 @@ class ToolkitRegressionTests(unittest.TestCase):
         for dirname in ("agents", "skills", "rules", "scripts", "templates", "harness"):
             self.assertTrue((TOOLKIT / dirname).is_dir(), f"Missing directory: {dirname}")
         ps1_files = sorted(SCRIPTS.glob("*.ps1"))
-        self.assertEqual(25, len(ps1_files))
+        self.assertEqual(26, len(ps1_files))
         for path in ps1_files:
             raw = path.read_bytes()
             text = raw.decode("utf-8")

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REQUIRED_SCRIPTS = ['run-shielded.ps1', 'manage-worktree.ps1', 'audit-restraint.ps1'];
+const SKIP_ENTRIES = new Set(['__pycache__', '.pytest_cache', 'node_modules', '.git', '.worktrees']);
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 
 function isMain(metaUrl) {
@@ -70,7 +71,15 @@ function syncDir(srcDir, destDir, relPrefix, ctx) {
   if (!fs.existsSync(srcDir)) return 0;
   let count = 0;
   for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
-    if (entry.isFile() && syncFile(path.join(srcDir, entry.name), path.join(destDir, entry.name), `${relPrefix}/${entry.name}`, ctx) !== 'skipped') count++;
+    if (SKIP_ENTRIES.has(entry.name) || entry.name.endsWith('.pyc')) continue;
+    const srcEntry = path.join(srcDir, entry.name);
+    const destEntry = path.join(destDir, entry.name);
+    const relKey = `${relPrefix}/${entry.name}`;
+    if (entry.isDirectory()) {
+      count += syncDir(srcEntry, destEntry, relKey, ctx);
+    } else if (entry.isFile()) {
+      if (syncFile(srcEntry, destEntry, relKey, ctx) !== 'skipped') count++;
+    }
   }
   return count;
 }
@@ -100,12 +109,17 @@ export function syncWorkspace(targetDir, options = {}) {
   const agentsCount = syncDir(path.join(PLUGIN_ROOT, 'agents'), path.join(agentsRoot, 'agents'), '.agents/agents', ctx);
   const templatesCount = syncDir(path.join(PLUGIN_ROOT, 'templates'), path.join(agentsRoot, 'templates'), '.agents/templates', ctx);
   const harnessCount = syncDir(path.join(PLUGIN_ROOT, 'harness'), path.join(agentsRoot, 'harness'), '.agents/harness', ctx);
+  const schemasCount = syncDir(path.join(PLUGIN_ROOT, 'schemas'), path.join(agentsRoot, 'schemas'), '.agents/schemas', ctx);
+  const hooksCount = syncDir(path.join(PLUGIN_ROOT, 'hooks'), path.join(agentsRoot, 'hooks'), '.agents/hooks', ctx);
+  const skillsCount = syncDir(path.join(PLUGIN_ROOT, 'skills'), path.join(agentsRoot, 'skills'), '.agents/skills', ctx);
+  const referencesCount = syncDir(path.join(PLUGIN_ROOT, 'references'), path.join(agentsRoot, 'references'), '.agents/references', ctx);
+  const rulesCount = syncDir(path.join(PLUGIN_ROOT, 'rules'), path.join(agentsRoot, 'rules'), '.agents/rules', ctx);
   const agentsMdSrc = path.join(PLUGIN_ROOT, 'rules', 'AGENTS.md');
   if (fs.existsSync(agentsMdSrc)) syncFile(agentsMdSrc, path.join(resolved, 'AGENTS.md'), 'AGENTS.md', ctx);
   fs.mkdirSync(agentsRoot, { recursive: true });
   fs.writeFileSync(manifestPath, JSON.stringify({ updatedAt: new Date().toISOString(), files: ctx.nextFiles }, null, 2), 'utf8');
   validateDestination(path.join(agentsRoot, 'scripts'));
-  return { target: resolved, scriptsCount, agentsCount, templatesCount, harnessCount, updated: ctx.updated, skipped: ctx.skipped };
+  return { target: resolved, scriptsCount, agentsCount, templatesCount, harnessCount, schemasCount, hooksCount, skillsCount, referencesCount, rulesCount, updated: ctx.updated, skipped: ctx.skipped };
 }
 
 function main() {
@@ -114,7 +128,7 @@ function main() {
   try {
     const { target, force } = parseCliArgs(args);
     const res = syncWorkspace(target, { force });
-    console.log(`Synced core to ${res.target}: scripts=${res.scriptsCount}, agents=${res.agentsCount}, templates=${res.templatesCount}, harness=${res.harnessCount}, skipped=${res.skipped.length}.`);
+    console.log(`Synced core to ${res.target}: scripts=${res.scriptsCount}, agents=${res.agentsCount}, skills=${res.skillsCount}, rules=${res.rulesCount}, references=${res.referencesCount}, templates=${res.templatesCount}, harness=${res.harnessCount}, skipped=${res.skipped.length}.`);
     return 0;
   } catch (err) {
     console.error(`Sync error: ${err.message}`);

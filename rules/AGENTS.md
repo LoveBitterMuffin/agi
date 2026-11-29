@@ -20,30 +20,28 @@ Rules `00`–`05` are loaded automatically as standalone rule files in `rules/`.
 
 # Antigravity UI/UX Swarm Autonomous Protocol
 
-This rule governs the automated execution of the multi-agent UI/UX and frontend engineering pipeline.
+This rule governs the automated execution of the multi-agent UI/UX and frontend engineering pipeline across Web Code and Figma Canvas targets.
 
 ## Roles & Responsibilities
 - `sub_agent_color_stylist`: Palette JSON, brand psychology, WCAG AA/AAA and APCA contrast verification.
 - `sub_agent_ux_stylist`: Information architecture, competitor patterns, user flow, component state matrix.
-- `sub_agent_ui_stylist`: 8pt spatial grid, fluid typography scale, corner radii, Antigravity motion physics, and master `DESIGN_BRIEF.md`.
-- `sub_agent_coder`: Production React + Tailwind CSS code, sandbox compilation, automated browser QA testing (375px/1440px), self-correction loop (max 3 tries), and generative UI preparation.
+- `sub_agent_ui_stylist`: 8pt spatial grid, fluid typography scale, corner radii, Antigravity motion physics, and master `DESIGN_BRIEF.md` / `figma-design` system specs.
+- `sub_agent_coder`: Production React + Tailwind CSS code or direct Figma canvas generation (`figma-console`), sandbox compilation, automated QA testing (375px/1440px or multimodal screenshot loop), self-correction loop (max 3 tries), and generative UI preparation.
 
 ## Invocation Protocol
 Whenever the user invokes `/design <prompt>` or requests a new UI/component:
-0. Gate 0 (Human Alignment): Always execute `ask_question` with 2–4 visual/architectural options (`(Recommended)` first) before launching subagents.
+0. Gate 0 (Human Alignment): Always execute `ask_question` with 2–4 visual/architectural options (`(Recommended)` first) before launching subagents. Calibrate target environment (Web vs Figma) and taste dials (`design_variance`, `motion_intensity`, `visual_density`, aesthetic archetype).
 1. Registration & Fan-Out: If `sub_agent_*` are not registered, register them via `define_subagent` or dispatch directly via `invoke_subagent(TypeName="self", Role="sub_agent_color_stylist")` and `invoke_subagent(TypeName="research", Role="sub_agent_ux_stylist")` concurrently in Turn 1.
-2. Synthesis: Dispatch `sub_agent_ui_stylist` (`TypeName: "self"`) to compile `DESIGN_BRIEF.md`.
-3. Implementation & Browser Verification: Dispatch `sub_agent_coder` (`TypeName: "self"`) to build, test in browser, and self-heal. The Lead thread does NOT write the UI code directly.
-4. Final Delivery: Surface Generative UI prototype via `<agent-embed>` and output the palette, UX logic, and clean code in chat.
+2. Synthesis: Dispatch `sub_agent_ui_stylist` (`TypeName: "self"`) to compile `DESIGN_BRIEF.md` (for Web) or design token/Auto Layout specs conforming to `skills/figma-design/SKILL.md` (for Figma).
+3. Implementation & Verification: Dispatch `sub_agent_coder` (`TypeName: "self"`) to build and verify. Web: React + Tailwind tested via Chrome DevTools. Figma: Canvas nodes created via `figma_execute`, verified via `figma_take_screenshot` multimodal loop. The Lead thread does NOT write the UI code directly.
+4. Final Delivery: Surface Generative UI prototype via `<agent-embed>` (Web) or canvas node link and screenshot preview (Figma), and output palette, UX logic, and clean code/variable tokens in chat.
 
 ## Anti-Slop & Zero-Hallucination Invariants (R-41)
 - Never output fake audit badges (`APCA AAA PASS`, `WCAG 2.2 AAA PASS`, `APCA Lc 94.0 OPTIMAL`), slash tags (`...//...`), corner crosshairs (`+`, `+`), or fake node telemetry in user-facing UI.
 - Contrast calculations (WCAG/APCA) must remain strictly internal evaluation metrics; they are never rendered as user-facing stamps or status pills.
+- Eradicate Figma AI slop: ban 1-layer harsh black drop shadows (mandate key + ambient diffuse shadows), ban centered body copy, ban flat un-nested frames, ban arbitrary fixed widths, ban generic purple gradient slop.
 - Never invent institutional affiliations, curriculum accreditations, or universities (e.g. "по стандартам НИЯУ МИФИ и МГТУ им. Баумана").
 - Use explicit structured placeholders (`[Плейсхолдер: ...]`) or confirmed data from verified project data files (e.g., `src/data/`, `data/`) for any missing information.
-
-
-
 
 ---
 
@@ -203,7 +201,7 @@ Every runtime defect, build failure, or test regression MUST follow the Google R
 
 Agents leverage specialized external capabilities through the cross-plugin MCP gateway:
 
-1. **Figma MCP (`figma_*`):** Design token extraction, Auto Layout inspection, FigJam diagram generation. Assigned to `sub_agent_ui_stylist` and `frontend-specialist`.
+1. **Figma MCP (`figma_*`):** Design system scaffolding, Auto Layout 3-tier rules (Section -> Shell -> Content Flow), multi-layer diffuse elevation shadows, semantic token locking (`figma_batch_create_variables`), and 5-step multimodal visual feedback loop (`figma_take_screenshot`). Governed by `skills/figma-design/SKILL.md`. Assigned to `sub_agent_ui_stylist`, `frontend-specialist`, and `sub_agent_coder`.
 2. **Chrome DevTools MCP (`chrome-devtools-*`):** Headless browser navigation, responsive UI inspection (375px mobile, 1440px desktop), DOM automation, console log audits. Assigned to `sub_agent_coder` and `qa-automation-engineer`.
 3. **Android CLI MCP (`android-*`):** AVD lifecycle, Device Hub UI mirroring, Compose preview. Assigned to `mobile-developer`.
 4. **Context7 MCP (`context7_*`):** Live library documentation and type signatures (`resolve-library-id`, `query-docs`). Mandatory before introducing new API patterns.

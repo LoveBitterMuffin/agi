@@ -42,7 +42,7 @@ if ($allChangedFiles.Count -eq 0) {
 }
 
 # 2. Check if source root changed without paired memory/wiki/ updates
-$srcPattern = '^(?:src|handwriting_system/src|app|lib)/'
+$srcPattern = '^(?:src|app|lib|packages)/'
 $srcChanges = @($allChangedFiles | Where-Object { $_ -match $srcPattern })
 $wikiChanges = @($allChangedFiles | Where-Object { $_ -match '^memory/' })
 

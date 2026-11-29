@@ -32,9 +32,14 @@ export function handleToolChainBound(toolName, payload = {}) {
 export { evaluateCommand };
 
 function deny(reason) {
-  process.stdout.write(JSON.stringify({ decision: 'deny', reason }));
+  console.log(JSON.stringify({ decision: 'deny', reason }));
   console.error(reason);
-  return 2;
+  return 0;
+}
+
+function allow() {
+  console.log(JSON.stringify({ decision: 'allow' }));
+  return 0;
 }
 
 function evaluatePayload(payload) {
@@ -49,19 +54,19 @@ function evaluatePayload(payload) {
   const userInput = typeof payload?.lastUserInput === 'string' ? payload.lastUserInput : '';
   const state = readChainState();
   const isSubagent = isKnownSubagent(payload, state);
-  if (!isSubagent) {
-    const chainResult = handleToolChainBound(toolName, payload);
-    if (!chainResult.allowed) return deny(chainResult.message);
-  }
   const transcript = payload?.transcriptPath ? inspectTurnTranscript(payload.transcriptPath, userInput) : { available: false, turnAnchor: '' };
   const convEntry = getTurnTelemetryState({ conversationId: convId, lastUserInput: userInput, turnAnchor: transcript.turnAnchor });
   const lifecycle = evaluateMemoryAndLifecycleGate(toolName, payload, { convId, userInput, state, convEntry, transcript, workspace: resolveWorkspaceRoot(payload), isSubagent });
   if (!lifecycle.allowed) return deny(lifecycle.reason);
-  if (bareTool !== 'invoke_subagent') return 0;
-  const subGate = evaluatePreSubagent(payload);
-  if (!subGate.allowed) return deny(subGate.reason);
-  if (payload?.transcriptPath) process.stdout.write(JSON.stringify({ decision: 'allow' }));
-  return 0;
+  if (bareTool === 'invoke_subagent') {
+    const subGate = evaluatePreSubagent(payload);
+    if (!subGate.allowed) return deny(subGate.reason);
+  }
+  if (!isSubagent) {
+    const chainResult = handleToolChainBound(toolName, payload);
+    if (!chainResult.allowed) return deny(chainResult.message);
+  }
+  return allow();
 }
 
 async function main() {
@@ -71,12 +76,12 @@ async function main() {
     if (raw && raw.trim()) payload = JSON.parse(raw);
   } catch (error) {
     console.error(`AGI hook warning: ${error instanceof SyntaxError ? 'Antigravity sent invalid JSON; allowing call.' : error.message}`);
-    return 0;
+    return allow();
   }
   return evaluatePayload(payload);
 }
 
 if (isMainModule(import.meta.url)) {
-  const code = await main();
-  if (code !== 0) process.exit(code);
+  await main();
+  process.exit(0);
 }

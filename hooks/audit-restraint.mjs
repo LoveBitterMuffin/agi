@@ -3,19 +3,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { isMainModule, resolveWorkspaceRoot } from './fs-atomic.mjs';
+import { isMainModule, readStdinText, resolveWorkspaceRoot, tryParseJson } from './fs-atomic.mjs';
+import { extractFileTarget } from './gate-lifecycle.mjs';
 
-const MAX_FILE_LINES = 150;
-const MAX_FN_LINES = 30;
-const MAX_NESTING = 3;
+const MAX_FILE_LINES = 150, MAX_FN_LINES = 30, MAX_NESTING = 3;
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'scratch', 'data', 'output', 'templates']);
-const SLOP_PATTERNS = [
-  /APCA\s+(?:AAA|AA)\s+PASS/i,
-  /STATUS\s*\/\/\s*NODE-PULSE/i,
-  /v\d+\.\d+\.\d+\s*\/\/\s*SPEC/i,
-  /HEX-AERO-DS\s*\/\/\s*v/i,
-  /CARD\s*\/\/\s*CHAMFER/i
-];
+const SLOP_PATTERNS = [/APCA\s+(?:AAA|AA)\s+PASS/i, /STATUS\s*\/\/\s*NODE-PULSE/i, /v\d+\.\d+\.\d+\s*\/\/\s*SPEC/i, /HEX-AERO-DS\s*\/\/\s*v/i, /CARD\s*\/\/\s*CHAMFER/i];
 const JS_FN_RE = /^\s*(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_$]+)|^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z0-9_$]+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z0-9_$]+)\s*=>\s*\{/;
 const PY_FN_RE = /^(\s*)(?:async\s+)?def\s+([A-Za-z0-9_]+)\s*\(/;
 
@@ -125,18 +118,25 @@ export function scanDir(dir) {
   return all;
 }
 
-function main() {
-  const target = process.argv[2] ? path.resolve(process.argv[2]) : resolveWorkspaceRoot({});
-  if (!fs.existsSync(target)) {
-    console.error(`Audit skipped: target directory does not exist (${target}).`);
-    return 1;
+function handleHookPayload(payload) {
+  const target = extractFileTarget(payload);
+  if (target && fs.existsSync(target) && /\.(ts|js|mjs|py|vue|tsx|jsx)$/i.test(target) && fs.statSync(target).isFile()) {
+    const v = auditFile(target);
+    if (v.length > 0) console.error(`Ponytail advisory (${target}): ${v.join('; ')}`);
   }
+  process.stdout.write('{}');
+  return 0;
+}
+
+async function main() {
+  const raw = (process.stdin.isTTY || process.argv.length > 2) ? '' : await readStdinText().catch(() => '');
+  const payload = raw.trim() ? tryParseJson(raw, null) : null;
+  if (payload && typeof payload === 'object') return handleHookPayload(payload);
+  const target = process.argv[2] ? path.resolve(process.argv[2]) : resolveWorkspaceRoot({});
+  if (!fs.existsSync(target)) { console.error(`Audit skipped: target directory does not exist (${target}).`); return 1; }
   console.log(`Auditing Ponytail & Micro-Modularity in: ${target}`);
   const violations = scanDir(target);
-  if (violations.length === 0) {
-    console.log('Ponytail & Micro-Modularity Hard Gate: PASSED (0 violations).');
-    return 0;
-  }
+  if (violations.length === 0) { console.log('Ponytail & Micro-Modularity Hard Gate: PASSED (0 violations).'); return 0; }
   console.error(`Ponytail & Micro-Modularity Hard Gate: FAILED (${violations.length} files violated).`);
   for (const item of violations) {
     console.error(`\nFile: ${item.file}`);
@@ -145,4 +145,4 @@ function main() {
   return 1;
 }
 
-if (isMainModule(import.meta.url)) process.exit(main());
+if (isMainModule(import.meta.url)) process.exitCode = await main();

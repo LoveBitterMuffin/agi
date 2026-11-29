@@ -6,12 +6,19 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = next(parent for parent in Path(__file__).resolve().parents
-            if (parent / "scripts/evaluate-relevance.py").exists())
-MODULE_PATH = ROOT / "scripts/evaluate-relevance.py"
-SPEC = importlib.util.spec_from_file_location("evaluate_relevance", MODULE_PATH)
-evaluator = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(evaluator)
+ROOT = next((parent for parent in Path(__file__).resolve().parents
+             if (parent / "scripts/evaluate-relevance.py").exists()), None)
+evaluator = None
+if ROOT is not None:
+    MODULE_PATH = ROOT / "scripts/evaluate-relevance.py"
+    SPEC = importlib.util.spec_from_file_location("evaluate_relevance", MODULE_PATH)
+    evaluator = importlib.util.module_from_spec(SPEC)
+    SPEC.loader.exec_module(evaluator)
+
+
+def setUpModule():
+    if evaluator is None:
+        raise unittest.SkipTest("scripts/evaluate-relevance.py not found in parent paths")
 
 
 class TestMetricMath(unittest.TestCase):

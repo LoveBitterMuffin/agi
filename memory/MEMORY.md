@@ -2,5 +2,5 @@
 
 ## Project
 - [project] Always create a new dedicated branch for major code changes → project-conventions.md
-- [project] AG Kit only supports Gemini CLI and Google Antigravity (not other AI coding tools) → project-conventions.md
-- [project] Component metadata uses SemVer while toolkit releases use CalVer → tech-decisions.md
+- [project] AGI (`antigravity-unified-core`) v1.5.0 targets Google Antigravity and Gemini CLI setups → project-conventions.md
+- [project] Plugin manifest (`plugin.json`), hook lifecycle (`hooks.json`), and wiki chapters use strict SemVer → tech-decisions.md

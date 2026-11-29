@@ -2,47 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const APPROVAL_RE = /\b(?:proceed|approved?|confirm|yes|go ahead|ok|да|подтверждаю|утверждаю|продолжай)\b/i;
+export const NEGATION_RE = /(?:(?<!\p{L})|\b)(?:(?<!больше\s+)не(?!\s+беспокой)|нет|отмена|стоп|отклонить|отклонено|отказываюсь|don'?t|not|wait|stop|reject|cancel|disagree)(?:(?!\p{L})|\b)/iu;
+const WRITE_TOOLS = new Set(['write_file', 'create_file', 'write_to_file', 'edit_file']);
+const READ_TOOLS = new Set(['read_file', 'view_file']);
 
-const SPRINT_TMPL = [
-  '# Active Sprint Log', '', '## Current Sprint',
-  '- **Status:** Active', '- **Goal:** Project Development & Architecture Alignment',
-  '- **Active Tasks:**', '  - [x] Initial Scaffolding & Verification', '  - [ ] Memory-Guided Feature Development', '',
-  '## Recent Decisions', '- Adopted Antigravity Two-Layer Memory & Docs-as-Code pipeline.',
-  '- Established strict micro-modularity and Gate 0 user alignment.'
-].join('\n');
-
-const INDEX_TMPL = [
-  '# AntiGravity Memory Index', '',
-  '| ID | Chapter | Status | Version |', '| :--- | :--- | :--- | :--- |',
-  '| CH-000 | [000_overview.md](wiki/chapters/000_overview.md) - High-level system overview | active | 1.0.0 |',
-  '| CH-099 | [099_learnings.md](wiki/chapters/099_learnings.md) - Learnings & pitfalls | active | 1.0.0 |'
-].join('\n');
-
-const MOC_TMPL = [
-  '# Memory Map of Content (MOC)', '', '- [Memory Index](Index.md)',
-  '- [Active Sprint Log](logs/ActiveSprintLog.md)',
-  '- [000 System Overview](wiki/chapters/000_overview.md)',
-  '- [099 Learnings](wiki/chapters/099_learnings.md)'
-].join('\n');
-
-const OVERVIEW_TMPL = [
-  '---', 'chapter_id: CH-000', 'version: 1.0.0', 'status: active', '---',
-  '# 000: System Overview', '', '## System Identity & Core Contracts',
-  'Primary workspace architecture, runtime invariants, and tech stack boundaries.'
-].join('\n');
-
-const LEARNINGS_TMPL = [
-  '---', 'chapter_id: CH-099', 'version: 1.0.0', 'status: active', '---',
-  '# 099: System Learnings & Known Pitfalls', '', '## Architectural Invariants',
-  '1. Do not accumulate tool calls in main thread; delegate >=2 file tasks to subagents.',
-  '2. Always execute Gate 0 ask_question before drafting specifications or coding.', '',
-  '## 4. Template for Logging New Learnings', '```markdown',
-  '### [LRN-YYYY-NNN] <Short Descriptive Title>',
-  '- **Date / Trigger:** YYYY-MM-DD / <Command, Test, or Spec Context>',
-  '- **Root Cause:** <Technical mechanism of the failure with file/line refs>',
-  '- **Anti-Pattern:** <What failed and must be avoided>',
-  '- **Deterministic Invariant:** <Concrete, verifiable rule preventing recurrence>', '```'
-].join('\n');
+const SPRINT_TMPL = ['# Active Sprint Log', '', '## Current Sprint', '- **Status:** Active', '- **Goal:** Project Development & Architecture Alignment', '- **Active Tasks:**', '  - [x] Initial Scaffolding & Verification', '  - [ ] Memory-Guided Feature Development', '', '## Recent Decisions', '- Adopted Antigravity Two-Layer Memory & Docs-as-Code pipeline.', '- Established strict micro-modularity and Gate 0 user alignment.'].join('\n');
+const INDEX_TMPL = ['# AntiGravity Memory Index', '', '| ID | Chapter | Status | Version |', '| :--- | :--- | :--- | :--- |', '| CH-000 | [000_overview.md](wiki/chapters/000_overview.md) - High-level system overview | active | 1.0.0 |', '| CH-099 | [099_learnings.md](wiki/chapters/099_learnings.md) - Learnings & pitfalls | active | 1.0.0 |'].join('\n');
+const MOC_TMPL = ['# Memory Map of Content (MOC)', '', '- [Memory Index](Index.md)', '- [Active Sprint Log](logs/ActiveSprintLog.md)', '- [000 System Overview](wiki/chapters/000_overview.md)', '- [099 Learnings](wiki/chapters/099_learnings.md)'].join('\n');
+const OVERVIEW_TMPL = ['---', 'chapter_id: CH-000', 'version: 1.0.0', 'status: active', '---', '# 000: System Overview', '', '## System Identity & Core Contracts', 'Primary workspace architecture, runtime invariants, and tech stack boundaries.'].join('\n');
+const LEARNINGS_TMPL = ['---', 'chapter_id: CH-099', 'version: 1.0.0', 'status: active', '---', '# 099: System Learnings & Known Pitfalls', '', '## Architectural Invariants', '1. Do not accumulate tool calls in main thread; delegate >=2 file tasks to subagents.', '2. Always execute Gate 0 ask_question before drafting specifications or coding.', '', '## 4. Template for Logging New Learnings', '```markdown', '### [LRN-YYYY-NNN] <Short Descriptive Title>', '- **Date / Trigger:** YYYY-MM-DD / <Command, Test, or Spec Context>', '- **Root Cause:** <Technical mechanism of the failure with file/line refs>', '- **Anti-Pattern:** <What failed and must be avoided>', '- **Deterministic Invariant:** <Concrete, verifiable rule preventing recurrence>', '```'].join('\n');
 
 function writeIfMissing(filePath, content, created) {
   if (fs.existsSync(filePath)) return;
@@ -86,22 +54,65 @@ export function buildL0Brief(workspace) {
   return out.slice(0, 34).join('\n');
 }
 
-export const isMemoryPath = (p) => Boolean(p && typeof p === 'string' && /(?:^|\/)memory(?:\/|$)/.test(p.replace(/\\/g, '/').toLowerCase()));
-export const isScratchPath = (p) => Boolean(p && typeof p === 'string' && /(?:^|\/)(?:scratch|brain)(?:\/|$)/.test(p.replace(/\\/g, '/').toLowerCase()));
+export const cleanPath = (p) => (typeof p === 'string' ? p.trim().replace(/^["']+|["']+$/g, '').trim().replace(/\\+/g, '/') : '');
+export const isMemoryPath = (p) => Boolean(p && /(?:^|\/)memory(?:\/|$)/i.test(cleanPath(p)));
+export const isScratchPath = (p) => Boolean(p && /(?:^|\/)(?:scratch|brain)(?:\/|$)/i.test(cleanPath(p)));
 export const isMemoryScriptCmd = (c) => Boolean(c && typeof c === 'string' && /(?:get-memory-brief|audit-memory|record-learning|sync-spec|wiki-brief)/i.test(c));
 
 export function scanTranscriptLifecycle(rows, helpers) {
   let hasMemoryRead = false, hasAskQuestion = false, sawSpec = false, hasSpecApproval = false;
   for (const { step } of rows) {
     for (const tc of helpers.stepCalls(step)) {
-      const name = helpers.callName(tc), args = helpers.callArgs(tc);
-      const target = String(args.Path ?? args.TargetFile ?? args.path ?? args.filePath ?? '').replace(/\\/g, '/').toLowerCase();
-      const cmd = String(args.CommandLine ?? args.commandLine ?? args.command ?? '');
-      if ((name === 'read_file' && isMemoryPath(target)) || (name === 'run_command' && /get-memory-brief/i.test(cmd))) hasMemoryRead = true;
+      const name = helpers.callName(tc), args = helpers.callArgs(tc) || {};
+      const raw = args.Path ?? args.TargetFile ?? args.path ?? args.filePath ?? args.file_path ?? args.targetFile ?? args.file ?? args.File ?? '';
+      const target = cleanPath(raw).toLowerCase(), cmd = String(args.CommandLine ?? args.commandLine ?? args.command ?? '').trim();
+      if ((READ_TOOLS.has(name) && isMemoryPath(target)) || (name === 'run_command' && /get-memory-brief/i.test(cmd))) hasMemoryRead = true;
       if (name === 'ask_question') hasAskQuestion = true;
-      if (name === 'write_file' && /(?:^|\/)spec-[^/]+\.md$/i.test(target)) sawSpec = true;
+      if (WRITE_TOOLS.has(name) && /(?:^|\/)spec-[^/]+\.md$/i.test(target)) sawSpec = true;
     }
-    if (sawSpec && helpers.isStepType(step, 'USER_INPUT') && APPROVAL_RE.test(helpers.stepText(step))) hasSpecApproval = true;
+    if (sawSpec && helpers.isStepType(step, 'USER_INPUT')) {
+      const text = helpers.stepText(step);
+      if (!NEGATION_RE.test(text) && APPROVAL_RE.test(text)) hasSpecApproval = true;
+    }
   }
   return { hasMemoryRead, hasAskQuestion, hasSpecApproval };
+}
+
+export function resolveBrainTranscriptPath(convId, appDataDir = '') {
+  const base = appDataDir ? path.join(appDataDir, 'brain') : (process.env.ANTIGRAVITY_BRAIN_DIR || path.join(process.env.USERPROFILE || process.env.HOME || '', '.gemini', 'antigravity', 'brain'));
+  return path.join(base, convId, '.system_generated', 'logs', 'transcript.jsonl');
+}
+
+export function detectSubagentFromTranscript(convId, payload = {}) {
+  if (!convId || convId === 'default') return false;
+  const given = payload?.transcript_path || payload?.transcriptPath;
+  const tPath = (given && fs.existsSync(given)) ? given : resolveBrainTranscriptPath(convId, payload?.appDataDir || '');
+  if (!fs.existsSync(tPath)) return false;
+  try {
+    const fd = fs.openSync(tPath, 'r'), buf = Buffer.alloc(65536), n = fs.readSync(fd, buf, 0, 65536, 0);
+    fs.closeSync(fd);
+    const str = buf.subarray(0, n).toString('utf8');
+    return /\[Message\]\s+timestamp=.*sender=[a-zA-Z0-9_-]+/i.test(str) || (/###\s*1\.\s*Role\s*&\s*Objective/i.test(str) && /SYSTEM_MESSAGE|subagent/i.test(str));
+  } catch { return false; }
+}
+function collectSpawnedFromLine(line, parentConvId, ids) {
+  let text = line;
+  try { const s = JSON.parse(line); text = typeof s?.content === 'string' ? s.content : JSON.stringify(s); } catch {}
+  if (!/subagent|invoke_subagent|logAbsoluteUri/i.test(text)) return;
+  for (const re of [/conversationId["':=\s\\]+([a-zA-Z0-9_-]{8,})/gi, /brain[/\\]+([a-zA-Z0-9_-]{8,})[/\\]/gi]) {
+    for (const m of text.matchAll(re)) if (m[1] !== parentConvId && !ids.includes(m[1])) ids.push(m[1]);
+  }
+}
+
+export function extractSpawnedIdsFromTranscript(transcriptPath, parentConvId = '') {
+  if (!transcriptPath || typeof transcriptPath !== 'string' || !fs.existsSync(transcriptPath)) return [];
+  try {
+    const size = fs.statSync(transcriptPath).size;
+    if (size <= 0) return [];
+    const start = Math.max(0, size - 65536), buf = Buffer.alloc(size - start), fd = fs.openSync(transcriptPath, 'r');
+    fs.readSync(fd, buf, 0, buf.length, start); fs.closeSync(fd);
+    const lines = buf.toString('utf8').split(/\r?\n/).filter(Boolean).slice(-20), ids = [];
+    for (let i = lines.length - 1; i >= 0; i--) collectSpawnedFromLine(lines[i], parentConvId, ids);
+    return ids;
+  } catch { return []; }
 }

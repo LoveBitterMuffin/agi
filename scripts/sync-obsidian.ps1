@@ -17,7 +17,10 @@ if ($RootDir) {
     $repoRoot = [System.IO.Path]::GetFullPath($RootDir)
 } else {
     $cwd = (Get-Location).ProviderPath
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
     $gitTop = (git -C $cwd rev-parse --show-toplevel 2>$null)
+    $ErrorActionPreference = $prevEap
     $homeNorm = [System.IO.Path]::GetFullPath($HOME).TrimEnd('\', '/')
     $cwdNorm = [System.IO.Path]::GetFullPath($cwd).TrimEnd('\', '/')
     $repoRoot = if ($gitTop -and ([System.IO.Path]::GetFullPath($gitTop).TrimEnd('\', '/') -ne $homeNorm -or $cwdNorm -eq $homeNorm)) { $gitTop } else { $cwd }

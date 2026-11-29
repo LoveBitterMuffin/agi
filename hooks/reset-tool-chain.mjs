@@ -7,7 +7,14 @@ import { inspectTurnTranscript } from './quad-loop-guard.mjs';
 
 function getResetDecision(payload, turnAnchor) {
   const convId = typeof payload?.conversationId === 'string' ? payload.conversationId : '';
-  if ('terminationReason' in payload) return { shouldReset: Boolean(convId), resetTurn: false };
+  if ('terminationReason' in payload) {
+    if (!convId) return { shouldReset: false, resetTurn: false };
+    const entry = readChainState().conversations?.[convId];
+    if (entry && (entry.stopTelemetryRetries > 0 || entry.stopGate3Retries > 0)) {
+      return { shouldReset: false, resetTurn: false };
+    }
+    return { shouldReset: true, resetTurn: false };
+  }
   const userInput = typeof payload?.lastUserInput === 'string' ? payload.lastUserInput : '';
   const entry = convId ? readChainState().conversations?.[convId] : null;
   const prevAnchor = entry?.lastTurnAnchor || '';

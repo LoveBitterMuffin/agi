@@ -81,22 +81,21 @@ def run_linter(linter: dict, cwd: Path) -> dict:
     try:
         cmd = linter["cmd"]
         
-        # Windows compatibility for npm/npx
-        if platform.system() == "Windows":
-            if cmd[0] in ["npm", "npx"]:
-                # Force .cmd extension on Windows
-                if not cmd[0].lower().endswith(".cmd"):
-                    cmd[0] = f"{cmd[0]}.cmd"
+        # Resolve executable safely without shell=True
+        executable = shutil.which(cmd[0]) or cmd[0]
+        full_cmd = [executable] + cmd[1:]
+        if platform.system() == "Windows" and executable.lower().endswith((".cmd", ".bat")):
+            full_cmd = ["cmd.exe", "/d", "/c"] + full_cmd
         
         proc = subprocess.run(
-            cmd,
+            full_cmd,
             cwd=str(cwd),
             capture_output=True,
             text=True,
             encoding='utf-8',
             errors='replace',
             timeout=120,
-            shell=platform.system() == "Windows" # Shell=True often helps with path resolution on Windows
+            shell=False
         )
         
         result["output"] = proc.stdout[:2000] if proc.stdout else ""

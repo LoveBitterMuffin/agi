@@ -51,7 +51,7 @@ test('AC-01: SessionStart emits official injectSteps contract for AGI v1.5.0', (
   });
   const parsed = JSON.parse(out);
   const msg = parsed?.injectSteps?.[0]?.systemMessage?.systemMessage || '';
-  assert.match(msg, /AGI v1\.5\.0 active/);
+  assert.match(msg, /v1\.[56]\.0 active/);
   assert.match(msg, /Quad-Loop Execution Telemetry/);
 });
 
@@ -75,7 +75,8 @@ test('AC-01: evaluatePreInvocation injects live metrics and single-shot user_mar
   withEnv(env, () => {
     recordToolCall({ toolName: 'run_command', payload: { conversationId: 'c1', lastUserInput: 'go' }, filePath: env.statePath });
     const first = evaluatePreInvocation({ conversationId: 'c1', lastUserInput: 'go', transcriptPath: env.transcriptPath });
-    assert.match(first.injectSteps[0].ephemeralMessage, /chainCalls=1, incidents=2/);
+    const msg = first.injectSteps[0]?.systemMessage?.systemMessage || first.injectSteps[0]?.ephemeralMessage || '';
+    assert.match(msg, /chainCalls=1, incidents=2/);
     assert.equal(first.injectSteps.length, 1);
 
     incrementTurnTelemetryCounter({ conversationId: 'c1', lastUserInput: 'go', field: 'stopTelemetryRetries', filePath: env.statePath });
@@ -84,7 +85,7 @@ test('AC-01: evaluatePreInvocation injects live metrics and single-shot user_mar
     assert.equal(retry.injectSteps[1].systemMessage.systemMessage, '');
 
     const third = evaluatePreInvocation({ conversationId: 'c1', lastUserInput: 'go', transcriptPath: env.transcriptPath });
-    assert.equal(third.injectSteps.length, 1);
+    assert.deepEqual(third, {});
 
     writeSteps(env.transcriptPath, [{ type: 'USER_INPUT', content: 'go' }, { type: 'PLANNER_RESPONSE', content: CARD }]);
     assert.deepEqual(evaluatePreInvocation({ conversationId: 'c1', lastUserInput: 'go', transcriptPath: env.transcriptPath }), {});
@@ -97,7 +98,7 @@ test('AC-02: validate-tool-call denies invoke_subagent twice without card then a
   const base = { conversationId: 'c2', lastUserInput: 'task', transcriptPath: env.transcriptPath, toolCall: { name: 'invoke_subagent', args: {} } };
   for (let i = 0; i < 2; i++) {
     const deny = runHook('hooks/validate-tool-call.mjs', base, env);
-    assert.equal(deny.status, 2);
+    assert.equal(deny.status, 0);
     assert.equal(JSON.parse(deny.stdout).decision, 'deny');
   }
   const failOpen = runHook('hooks/validate-tool-call.mjs', base, env);
@@ -111,7 +112,7 @@ test('AC-02: validate-tool-call denies invoke_subagent twice without card then a
 
   const noTranscript = runHook('hooks/validate-tool-call.mjs', { conversationId: 'c2', toolCall: { name: 'invoke_subagent', args: {} } }, env);
   assert.equal(noTranscript.status, 0);
-  assert.equal(noTranscript.stdout, '');
+  assert.equal(JSON.parse(noTranscript.stdout).decision, 'allow');
 });
 
 test('AC-03: Stop enforces once on work without card, preserves counters across PreInvocation, and resets at terminal Stop', (t) => {

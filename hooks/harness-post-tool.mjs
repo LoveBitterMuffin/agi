@@ -5,29 +5,37 @@ import path from 'node:path';
 import process from 'node:process';
 import { isMainModule, readStdinText, resolveWorkspaceRoot, tryParseJson, withStateLock, writeJsonAtomic } from './fs-atomic.mjs';
 import { extractFileTarget, getToolArgs, isCodeMutationPath, isSpecArtifactPath } from './gate-lifecycle.mjs';
-import { isMemoryPath, isMemoryScriptCmd } from './memory-bootstrap.mjs';
+import { extractSpawnedIdsFromTranscript, isMemoryPath, isMemoryScriptCmd, resolveBrainTranscriptPath } from './memory-bootstrap.mjs';
 import { isKnownSubagent, registerSubagent, updateConversationState } from './tool-chain-state.mjs';
 
+const WRITE_TOOLS = new Set(['write_file', 'create_file', 'write_to_file']);
+const EDIT_TOOLS = new Set(['edit_file', 'replace_file_content', 'multi_replace_file_content']);
+const READ_TOOLS = new Set(['read_file', 'view_file']);
+
 function extractConvId(payload) {
-  return typeof payload?.conversationId === 'string' && payload.conversationId ? payload.conversationId : 'default';
+  const id = payload?.conversation_id ?? payload?.conversationId;
+  return typeof id === 'string' && id ? id : 'default';
 }
 
-function extractSpawnedConvId(result) {
+function extractSpawnedConvId(payload, convId = '') {
+  const result = payload?.result ?? payload?.toolResult;
   if (result && typeof result === 'object') {
     const direct = result.conversationId ?? result.conversation_id ?? result.subagentConversationId ?? result.id;
     if (typeof direct === 'string' && direct.trim()) return direct.trim();
   }
   const text = typeof result === 'string' ? result : JSON.stringify(result || '');
-  const match = text.match(/conversationId["':=\s]+([a-zA-Z0-9_-]{8,})/i);
-  return match ? match[1] : '';
+  const match = text.match(/conversationId["':=\s\\]+([a-zA-Z0-9_-]{8,})/i);
+  if (match && match[1] !== convId) return match[1];
+  const given = payload?.transcript_path || payload?.transcriptPath;
+  const tPath = (given && fs.existsSync(given)) ? given : (convId && convId !== 'default' ? resolveBrainTranscriptPath(convId, payload?.appDataDir || '') : '');
+  const ids = extractSpawnedIdsFromTranscript(tPath, convId);
+  return ids[0] || '';
 }
 
 function resolveIncidentLogPath(workspace) {
   if (process.env.ANTIGRAVITY_INCIDENTS_PATH) return process.env.ANTIGRAVITY_INCIDENTS_PATH;
   const memDir = path.join(workspace, 'memory');
-  return fs.existsSync(memDir)
-    ? path.join(memDir, 'logs', 'harness_incidents.json')
-    : path.join(workspace, 'scratch', 'logs', 'harness_incidents.json');
+  return fs.existsSync(memDir) ? path.join(memDir, 'logs', 'harness_incidents.json') : path.join(workspace, 'scratch', 'logs', 'harness_incidents.json');
 }
 
 function appendIncident(workspace, command, exitCode, errorSlice) {
@@ -40,15 +48,23 @@ function appendIncident(workspace, command, exitCode, errorSlice) {
   });
 }
 
+function extractErrorText(payload) {
+  try {
+    const err = payload?.error ?? payload?.result?.error;
+    if (typeof err === 'string' && err.trim()) return err;
+    if (err && typeof err === 'object') return err.message || JSON.stringify(err);
+    if (payload?.result?.stderr && typeof payload.result.stderr === 'string') return payload.result.stderr;
+    if (payload?.result?.output && typeof payload.result.output === 'string') return payload.result.output;
+    return typeof payload?.result === 'string' ? payload.result : '';
+  } catch { return ''; }
+}
+
 function handleCommandResult(convId, workspace, payload, isFailure) {
-  const args = getToolArgs(payload);
-  const cmd = args.CommandLine ?? args.commandLine ?? args.command ?? payload?.commandLine ?? '';
+  const args = getToolArgs(payload), cmd = args.CommandLine ?? args.commandLine ?? args.command ?? payload?.commandLine ?? '';
   if (isFailure) {
     const exitCode = payload?.result?.exit_code ?? payload?.result?.exitCode ?? payload?.exitCode;
-    const errText = String(payload?.error ?? payload?.result?.error ?? payload?.result?.output ?? '').slice(0, 500);
-    appendIncident(workspace, cmd, exitCode, errText);
-    const msg = `[Harness² Active Loop 4] Execution failure detected in command: "${cmd || 'task'}". Propose-Probe-Compose self-learning loop engaged. Review error slice and record resolution into 099_learnings.md.`;
-    return { injectSteps: [{ systemMessage: { systemMessage: msg } }] };
+    appendIncident(workspace, cmd, exitCode, extractErrorText(payload).slice(0, 500));
+    return {};
   }
   if (isMemoryScriptCmd(cmd)) {
     const patch = {};
@@ -64,15 +80,15 @@ function trackPostToolState(tool, convId, workspace, payload, isFailure) {
   if (isFailure) return {};
   if (tool === 'ask_question') {
     updateConversationState(convId, { gate0Passed: true });
-  } else if (tool === 'read_file' && isMemoryPath(extractFileTarget(payload))) {
+  } else if (READ_TOOLS.has(tool) && isMemoryPath(extractFileTarget(payload))) {
     updateConversationState(convId, { memoryRead: true });
-  } else if (tool === 'write_file' || tool === 'edit_file') {
+  } else if (WRITE_TOOLS.has(tool) || EDIT_TOOLS.has(tool)) {
     const target = extractFileTarget(payload);
-    if (tool === 'write_file' && isSpecArtifactPath(target)) updateConversationState(convId, { specDrafted: true });
+    if (WRITE_TOOLS.has(tool) && isSpecArtifactPath(target)) updateConversationState(convId, { specDrafted: true });
     else if (isMemoryPath(target)) updateConversationState(convId, { memoryRead: true });
     else if (!isKnownSubagent(payload) && isCodeMutationPath(target)) updateConversationState(convId, { hasCodeMutation: true, memoryAudited: false });
   } else if (tool === 'invoke_subagent') {
-    const spawned = extractSpawnedConvId(payload?.result ?? payload?.toolResult);
+    const spawned = extractSpawnedConvId(payload, convId);
     const args = getToolArgs(payload);
     if (spawned) registerSubagent(spawned, { role: args.Role || args.role || '', type: args.TypeName || args.typeName || '', parent: convId });
   }

@@ -15,10 +15,16 @@ import unittest
 from pathlib import Path
 
 REPO = next(
-    parent for parent in Path(__file__).resolve().parents
-    if (parent / "scripts" / "generate-catalog-summary.py").is_file()
+    (parent for parent in Path(__file__).resolve().parents
+    if (parent / "scripts" / "generate-catalog-summary.py").is_file()),
+    None
 )
-DATA = REPO / "src/ui-ux-pro-max/data"
+DATA = REPO / "src/ui-ux-pro-max/data" if REPO else None
+
+
+def setUpModule():
+    if REPO is None:
+        raise unittest.SkipTest("Upstream generate-catalog-summary.py not present")
 SNAPSHOT_FILES = (
     "google-fonts.csv",
     "google-font-licenses.json",

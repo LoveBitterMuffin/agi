@@ -1,6 +1,6 @@
 ---
 name: design
-description: "Autonomous multi-agent UI/UX design and frontend development workflow powered by UI-UX Pro Max design intelligence. Orchestrates sub_agent_color_stylist, sub_agent_ux_stylist, sub_agent_ui_stylist, and sub_agent_coder for end-to-end interface creation, automated browser verification, and generative UI prototyping."
+description: "Autonomous multi-agent UI/UX design and frontend development workflow powered by UI-UX Pro Max and Figma Design System intelligence. Orchestrates sub_agent_color_stylist, sub_agent_ux_stylist, sub_agent_ui_stylist, and sub_agent_coder for React/Tailwind code or Figma canvas delivery."
 allowed-tools:
   - invoke_subagent
   - send_message
@@ -9,105 +9,80 @@ allowed-tools:
   - write_file
   - read_file
   - run_command
+  - call_mcp_tool
 ---
 
-# /design: Autonomous UI/UX & Frontend Multi-Agent Workflow
+# /design: Autonomous UI/UX & Design System Multi-Agent Workflow
 
-This skill defines the end-to-end autonomous multi-agent pipeline for designing and developing production-grade UI components and pages, enhanced with the **UI-UX Pro Max** local design intelligence engine.
+Multi-agent pipeline for designing and developing production-grade UI components, pages, and Figma canvases using **UI-UX Pro Max** and **Figma Design System** intelligence.
 
-## Orchestration Architecture with UI-UX Pro Max
+## Target Environment Selection
+- **Target A: Web Code (React + Tailwind):** Component implementation, sandbox build, and Chrome DevTools verification (375px/1440px).
+- **Target B: Figma Canvas (`figma-console` + `figma-design`):** Direct canvas generation, 3-tier Auto Layout, token locking, and multimodal screenshot loop.
 
 ```
 User Directive (/design <prompt>)
                │
                ▼
-   [Main Orchestrator Agent]
+   [Main Orchestrator Agent] ──► Calibrate Taste Dials & Design Read
                │
       ┌────────┴────────┐  (Step 1: Parallel Research & Domain Query)
       ▼                 ▼
 [color_stylist]   [ux_stylist]
-(ui-search.py     (ui-search.py
- --domain color)   --domain ux/landing)
+(Tokens, APCA)   (IA, Wireframes)
       │                 │
       └────────┬────────┘
                ▼           (Step 2: Synthesis & Design System)
         [ui_stylist]
-       (ui-search.py --design-system, --domain style/typography/motion)
-       (Output: DESIGN_BRIEF.md with 8pt grid & fluid motion)
+       (Web: DESIGN_BRIEF.md with 8pt grid & fluid motion)
+       (Figma: figma-design tokens, archetypes & 3-tier Auto Layout)
                │
-               ▼           (Step 3: Frontend Implementation)
-         [coder_agent]
-       (ui-search.py --domain react/icons)
-       (React + Tailwind CSS conforming to Pre-Delivery Checklist)
-               │
-               ▼           (Step 4: Autonomous QA Loop <= 3 tries)
-   [Browser Verification]  (Chrome DevTools + verify-ui.mjs: 375px/1440px, WCAG)
-               │
-        ┌──────┴──────┐
-     Passed?        Failed?
-      │                │
-     YES               └──► [Self-Healing Iteration]
-      ▼
-[/generative_ui & Chat Summary: Palette, UX Logic, React Code]
+      ┌────────┴────────┐  (Step 3: Implementation)
+      ▼                 ▼
+[Web: coder_agent]  [Figma: figma-console]
+(React + Tailwind)   (figma_execute + Variables)
+      │                 │
+      ▼                 ▼  (Step 4: Autonomous QA Loop <= 3 tries)
+[Chrome DevTools]   [Figma Multimodal Loop]
+(DOM, 375/1440px)   (figma_take_screenshot + visual audit)
 ```
 
 ---
 
 ## 4-Step Execution Protocol
 
-### Step 1: Brief & Research (Parallel Swarm Dispatch)
-- If the user request contains ambiguities, execute **Gate 0** with `ask_question`.
+### Step 1: Brief, Taste Dials & Research
+- Execute **Gate 0** with `ask_question` to determine target (Web vs Figma), scope, and archetype.
+- Formulate **Design Read & Taste Dials**: `design_variance` (0.1-0.9), `motion_intensity` (0.0-1.0), `visual_density` (compact/balanced/spacious).
 - Concurrently dispatch (`invoke_subagent` in a single turn):
-  1. `sub_agent_color_stylist`:
-     - Runs: `python .agents/scripts/ui-search.py "<product/domain>" --domain color`
-     - Evaluates brand psychology, semantic token mapping, and WCAG AA/AAA / APCA contrast.
-  2. `sub_agent_ux_stylist`:
-     - Runs: `python .agents/scripts/ui-search.py "<query>" --domain ux` and `--domain landing` / `--domain app-interface`
-     - Analyzes information architecture, competitive UX patterns, user flow, and component state matrix.
+  1. `sub_agent_color_stylist`: Brand psychology, semantic tokens, WCAG AA/AAA and APCA contrast.
+  2. `sub_agent_ux_stylist`: Information architecture, user flows, and component state matrix.
 
-### Step 2: Design Specification Generation (`DESIGN_BRIEF.md`)
-- Dispatch `sub_agent_ui_stylist` providing the outputs of both stylists.
-- `sub_agent_ui_stylist`:
-  - Runs: `python .agents/scripts/ui-search.py "<product>" --design-system`
-  - Runs: `python .agents/scripts/ui-search.py "<style>" --domain style`
-  - Runs: `python .agents/scripts/ui-search.py "<mood>" --domain typography`
-  - Runs: `python .agents/scripts/ui-search.py "<motion>" --domain motion`
-  - Compiles the master `DESIGN_BRIEF.md` containing:
-    * Curated Color Tokens (JSON specification with hex/rgb/contrast).
-    * Semantic Blocks & Wireframe IA.
-    * 8pt Spatial Grid (`p-2`, `p-4`, `p-6`, `p-8`, `gap-4`, etc.).
-    * Fluid Typographic Scale (`rem`, weights, line-heights, Google Fonts imports).
-    * Border geometry & corner radii.
-    * Antigravity & Fluid Motion Physics (springs, cubic-bezier, zero CLS, reduced-motion).
+### Step 2: Design Specification Generation
+- Dispatch `sub_agent_ui_stylist` providing research outputs and calibrated taste dials:
+  - **For Web Code:** Compiles `DESIGN_BRIEF.md` with 8pt spatial grid, fluid typography scale, border geometry, and cubic-bezier motion curves.
+  - **For Figma:** Applies `figma-design` skill to specify 3-tier Auto Layout (Section -> Shell -> Content Flow), multi-layer diffuse shadows, and semantic variable schemas (`surface/*`, `text/*`, `border/*`).
 
-### Step 3: Development & Browser Verification
-- Dispatch `sub_agent_coder` with `DESIGN_BRIEF.md`.
-- `sub_agent_coder`:
-  1. Implements production-ready React + TypeScript + Tailwind CSS code conforming to Micro-modularity (<=150 lines/file, <=30 lines/function).
-  2. Enforces the **UI-UX Pro Max Pre-Delivery Checklist**:
-     - No emoji icons (Lucide icons only).
-     - `cursor-pointer` on all interactive triggers.
-     - Smooth 150-300ms transitions.
-     - Visible focus rings (`focus-visible:ring-2`).
-     - `prefers-reduced-motion` fallbacks.
-     - Responsive layouts for 375px & 1440px.
-  3. Compiles code in the project sandbox environment.
-  4. Launches Chrome DevTools / `verify-ui.mjs` verification to inspect:
-     - Mobile Viewport: 375px.
-     - Desktop Viewport: 1440px.
-     - Console error logs.
-     - Text contrast ratios.
-     - Horizontal overflow / layout shifts.
+### Step 3: Implementation & Validation
+- **Web Pipeline (`sub_agent_coder`):**
+  1. Implements React + TypeScript + Tailwind CSS code (<=150 lines/file, <=30 lines/function).
+  2. Enforces UI-UX Pro Max Pre-Delivery Checklist (Lucide icons, cursor-pointer, 150-300ms transitions, focus rings).
+  3. Validates via Chrome DevTools / `verify-ui.mjs` (375px mobile & 1440px desktop).
+- **Figma Pipeline (`sub_agent_coder` or Figma Specialist):**
+  1. Uses `figma-design` skill rules to execute canvas node generation via `figma_execute`.
+  2. Sets up semantic token variables via `figma_batch_create_variables`.
+  3. Enforces text wrapping (`textAutoResize: "HEIGHT"` + `STRETCH`), hairline borders, and key/ambient shadows.
 
-### Step 4: Quality Control & Self-Healing QA Loop
-- If defects or contrast violations are caught, `sub_agent_coder` executes autonomous self-correction (maximum 3 iterations).
-- Generates a self-contained interactive Generative UI HTML prototype.
+### Step 4: Quality Control & Autonomous Loop
+- **Web:** Self-corrects visual defects or contrast issues (max 3 tries), outputs interactive Generative UI prototype.
+- **Figma:** Executes Multimodal Verification Loop (`figma_execute` -> `figma_take_screenshot` -> visual hierarchy audit -> refine).
 
 ---
 
 ## Output Protocol
-1. **Generative UI Prototype:** Deploy artifact to `<appDataDir>\brain\<conversation-id>/prototype.html` and embed with `<agent-embed src="file:///<artifact_path>/prototype.html"></agent-embed>`.
-2. **Chat Executive Summary:**
-   - **Color Palette:** Table of HEX values, roles, and contrast scores.
-   - **UX & State Logic:** Information Architecture and state transitions.
-   - **Production Code:** Full React + Tailwind CSS component code.
+1. **Web Output:**
+   - Deploy artifact to `<appDataDir>\brain\<conversation-id>/prototype.html` (`<agent-embed>` preview).
+   - Chat summary: Palette table, UX state logic, and clean modular React code.
+2. **Figma Output:**
+   - Link to Figma canvas node / frame.
+   - Screenshot preview and design tokens variable table.

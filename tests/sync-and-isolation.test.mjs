@@ -52,3 +52,28 @@ test('sync-workspace-core preserves custom AGENTS.md and user-modified scripts w
     assert.notEqual(fs.readFileSync(scriptToTweak, 'utf8'), '# User local patch');
   }
 });
+
+test('AC-09: running test suite or hooks in isolation does NOT pollute production lead_tool_chain.json', () => {
+  const prodStatePath = path.join(process.env.USERPROFILE || process.env.HOME || '', '.gemini', 'antigravity', 'scratch', 'lead_tool_chain.json');
+  let prodBefore = '';
+  if (fs.existsSync(prodStatePath)) {
+    prodBefore = fs.readFileSync(prodStatePath, 'utf8');
+  }
+
+  // Set isolated env and run hook
+  const isolatedDir = makeTempDir();
+  const isolatedState = path.join(isolatedDir, 'lead_tool_chain.json');
+  const res = spawnSync(process.execPath, [path.join(PLUGIN_ROOT, 'hooks', 'reset-tool-chain.mjs')], {
+    input: JSON.stringify({ conversationId: 'isolated-test-conv', terminationReason: 'NO_TOOL_CALL' }),
+    env: { ...process.env, ANTIGRAVITY_CHAIN_STATE_PATH: isolatedState },
+    encoding: 'utf8'
+  });
+  assert.equal(res.status, 0);
+  assert.equal(fs.existsSync(isolatedState), true);
+
+  if (fs.existsSync(prodStatePath)) {
+    const prodAfter = fs.readFileSync(prodStatePath, 'utf8');
+    const parsedAfter = JSON.parse(prodAfter);
+    assert.equal(parsedAfter.conversations['isolated-test-conv'], undefined);
+  }
+});

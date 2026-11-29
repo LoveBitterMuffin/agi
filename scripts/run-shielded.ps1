@@ -13,12 +13,22 @@ $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 $OutputEncoding = $utf8NoBom
 
 $cwd = (Get-Location).ProviderPath
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
 $gitTop = (git -C $cwd rev-parse --show-toplevel 2>$null)
+$ErrorActionPreference = $prevEap
 $homeNorm = [System.IO.Path]::GetFullPath($HOME).TrimEnd('\', '/')
 $cwdNorm = [System.IO.Path]::GetFullPath($cwd).TrimEnd('\', '/')
 $repoRoot = if ($gitTop -and ([System.IO.Path]::GetFullPath($gitTop).TrimEnd('\', '/') -ne $homeNorm -or $cwdNorm -eq $homeNorm)) { $gitTop } else { $cwd }
 
-$scratchLogsDir = Join-Path $repoRoot "scratch\logs"
+$isPluginTree = (Test-Path (Join-Path $repoRoot "plugin.json")) -and (Test-Path (Join-Path $repoRoot "hooks.json")) -and -not (Test-Path (Join-Path $repoRoot ".agents"))
+if ($env:ANTIGRAVITY_SHIELD_DIR) {
+    $scratchLogsDir = [System.IO.Path]::GetFullPath($env:ANTIGRAVITY_SHIELD_DIR)
+} elseif ($isPluginTree) {
+    $scratchLogsDir = Join-Path $HOME ".gemini\antigravity\scratch\logs"
+} else {
+    $scratchLogsDir = Join-Path $repoRoot "scratch\logs"
+}
 if (-not (Test-Path $scratchLogsDir)) {
     New-Item -ItemType Directory -Path $scratchLogsDir -Force | Out-Null
 }

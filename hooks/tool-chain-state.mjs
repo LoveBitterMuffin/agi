@@ -2,148 +2,145 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { tryParseJson, withStateLock, writeJsonAtomic } from './fs-atomic.mjs';
+import { detectSubagentFromTranscript, extractSpawnedIdsFromTranscript, resolveBrainTranscriptPath } from './memory-bootstrap.mjs';
 
-const SUBAGENT_PROMPT_RE = /###\s*1\.\s*Role\s*&\s*Objective[\s\S]*###\s*2\.\s*Resource\s*Boundaries/i;
-const SESSION_DEFAULTS = { memoryInitialized: false, memoryBriefInjected: false, memoryRead: false, gate0Passed: false, specDrafted: false, specApproved: false, hasCodeMutation: false, memoryAudited: false };
-const TURN_DEFAULTS = { telemetryUserInput: '', lastTurnAnchor: '', stopTelemetryRetries: 0, stopGate3Retries: 0, subagentGateDenies: 0, subagentCardGateDenies: 0, memoryReadGateDenies: 0, gate0Denies: 0, gate1Denies: 0, lastDeniedPlannerOffset: null, fallbackRendered: false };
+const SESSION_DEFAULTS = { memoryInitialized: false, memoryBriefInjected: false, memoryRead: false, gate0Passed: false, specDrafted: false, specApproved: false, hasCodeMutation: false, memoryAudited: false, lastInjectedMessage: '' };
+const TURN_DEFAULTS = { telemetryUserInput: '', lastTurnAnchor: '', stopTelemetryRetries: 0, stopGate3Retries: 0, subagentGateDenies: 0, subagentCardGateDenies: 0, memoryReadGateDenies: 0, gate0Denies: 0, gate1Denies: 0, lastDeniedPlannerOffset: null, fallbackRendered: false, telemetryInjectedTurn: '' };
 
-export function getChainStatePath() {
-  if (process.env.ANTIGRAVITY_CHAIN_STATE_PATH) return process.env.ANTIGRAVITY_CHAIN_STATE_PATH;
-  return path.join(process.env.USERPROFILE || process.env.HOME || '', '.gemini', 'antigravity', 'scratch', 'lead_tool_chain.json');
-}
-
+export const getChainStatePath = () => process.env.ANTIGRAVITY_CHAIN_STATE_PATH || path.join(process.env.USERPROFILE || process.env.HOME || '', '.gemini', 'antigravity', 'scratch', 'lead_tool_chain.json');
 export function resolveMaxChainCalls() {
   const raw = process.env.ANTIGRAVITY_MAX_CHAIN_CALLS;
   if (!raw || raw.trim() === '') return 5;
-  if (raw.trim().toLowerCase() === 'unlimited') return Infinity;
-  const parsed = Number(raw);
-  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 5;
+  return raw.trim().toLowerCase() === 'unlimited' ? Infinity : (Number(raw) > 0 ? Math.floor(Number(raw)) : 5);
 }
-
 export function readChainState(filePath = getChainStatePath()) {
-  const maxCalls = resolveMaxChainCalls();
-  const isUnlimited = !Number.isFinite(maxCalls);
-  const empty = { unlimited: isUnlimited, conversations: {}, subagentConversations: {} };
+  const isUnlimited = !Number.isFinite(resolveMaxChainCalls()), empty = { unlimited: isUnlimited, conversations: {}, subagentConversations: {} };
   if (!fs.existsSync(filePath)) return empty;
   const parsed = tryParseJson(fs.readFileSync(filePath, 'utf8'), null, (e) => console.error(`State read warning: ${e.message}`));
   if (!parsed || typeof parsed !== 'object') return empty;
-  return {
-    unlimited: typeof parsed.unlimited === 'boolean' ? parsed.unlimited : isUnlimited,
-    conversations: parsed.conversations && typeof parsed.conversations === 'object' ? parsed.conversations : {},
-    subagentConversations: parsed.subagentConversations && typeof parsed.subagentConversations === 'object' ? parsed.subagentConversations : {}
-  };
+  const subConvs = parsed.subagentConversations && typeof parsed.subagentConversations === 'object' ? parsed.subagentConversations : {}, cleanConvs = {};
+  for (const [k, v] of Object.entries(parsed.conversations && typeof parsed.conversations === 'object' ? parsed.conversations : {})) if (!subConvs[k]) cleanConvs[k] = v;
+  return { unlimited: typeof parsed.unlimited === 'boolean' ? parsed.unlimited : isUnlimited, conversations: cleanConvs, subagentConversations: subConvs };
 }
-
 export function writeChainState(state, filePath = getChainStatePath()) {
-  const maxCalls = resolveMaxChainCalls();
-  writeJsonAtomic(filePath, {
-    limit: Number.isFinite(maxCalls) ? maxCalls : null, unlimited: !Number.isFinite(maxCalls),
-    updatedAt: new Date().toISOString(), subagentConversations: state.subagentConversations ?? {}, conversations: state.conversations ?? {}
-  });
+  const max = resolveMaxChainCalls();
+  writeJsonAtomic(filePath, { limit: Number.isFinite(max) ? max : null, unlimited: !Number.isFinite(max), updatedAt: new Date().toISOString(), subagentConversations: state.subagentConversations ?? {}, conversations: state.conversations ?? {} });
 }
-
 function isTurnChanged(entry, userInput, turnAnchor) {
-  const prevAnchor = entry.lastTurnAnchor || '';
-  if (turnAnchor && prevAnchor) return turnAnchor !== prevAnchor;
+  if (turnAnchor && entry.lastTurnAnchor) return turnAnchor !== entry.lastTurnAnchor;
   const prevInput = entry.telemetryUserInput || entry.lastUserInput || '';
   return Boolean(userInput && prevInput && prevInput !== userInput);
 }
-
 function buildConvEntry(prev = {}, { count, userInput = '', turnAnchor = '', resetTurn = false, resetSession = false, sessionPatch = {} } = {}) {
-  const changed = isTurnChanged(prev, userInput, turnAnchor);
-  const baseSession = resetSession ? { ...SESSION_DEFAULTS } : { ...SESSION_DEFAULTS, ...prev };
+  const changed = isTurnChanged(prev, userInput, turnAnchor), baseSession = resetSession ? { ...SESSION_DEFAULTS } : { ...SESSION_DEFAULTS, ...prev };
   const turn = (resetTurn || changed)
     ? { ...TURN_DEFAULTS, telemetryUserInput: userInput, lastTurnAnchor: turnAnchor }
     : { ...TURN_DEFAULTS, ...prev, telemetryUserInput: userInput || prev.telemetryUserInput || prev.lastUserInput || '', lastTurnAnchor: turnAnchor || prev.lastTurnAnchor || '' };
-  const merged = { ...baseSession, ...turn, ...sessionPatch };
-  const denies = Math.max(merged.subagentGateDenies || 0, merged.subagentCardGateDenies || 0);
-  return {
-    ...merged, subagentGateDenies: denies, subagentCardGateDenies: denies,
-    consecutiveCalls: count ?? (changed || resetTurn ? 0 : (prev.consecutiveCalls || 0)),
-    lastUserInput: userInput || prev.lastUserInput || '', updatedAt: new Date().toISOString()
-  };
+  const merged = { ...baseSession, ...turn, ...sessionPatch }, denies = Math.max(merged.subagentGateDenies || 0, merged.subagentCardGateDenies || 0);
+  return { ...merged, subagentGateDenies: denies, subagentCardGateDenies: denies, consecutiveCalls: count ?? (changed || resetTurn ? 0 : (prev.consecutiveCalls || 0)), lastUserInput: userInput || prev.lastUserInput || '', updatedAt: new Date().toISOString() };
 }
-
+function markSubagentInState(state, convId, meta = {}) {
+  state.subagentConversations[convId] = { ...(state.subagentConversations[convId] || {}), ...meta, registeredAt: new Date().toISOString() };
+  if (state.conversations[convId]) delete state.conversations[convId];
+}
+function skipIfSubagent(state, target, filePath) {
+  const id = typeof target === 'string' ? target : (target?.conversationId || 'default'), had = Boolean(state.subagentConversations[id]);
+  if (!had && !isKnownSubagent(target, state)) return false;
+  if (!had && state.subagentConversations[id]) writeChainState(state, filePath);
+  return true;
+}
+export function resolveSubagentContext(conversationId, appDataDir = '', payload = {}, state = null) {
+  const convId = typeof conversationId === 'string' ? conversationId : '', active = state || readChainState();
+  if (convId && active?.subagentConversations?.[convId]) return { isSubagent: true, source: 'registry' };
+  if (convId && convId !== 'default') {
+    if (detectSubagentFromTranscript(convId, { ...payload, appDataDir })) return { isSubagent: true, source: 'transcript' };
+    for (const parentId of Object.keys(active?.conversations || {})) {
+      if (parentId !== 'default' && parentId !== convId && extractSpawnedIdsFromTranscript(resolveBrainTranscriptPath(parentId, appDataDir), parentId).includes(convId)) return { isSubagent: true, source: 'parent-transcript', parent: parentId };
+    }
+  }
+  return { isSubagent: false, source: 'none' };
+}
 export function isKnownSubagent(payload = {}, state = null) {
-  if (payload?.isSubagent === true || payload?.parentConversationId || payload?.parent_conversation_id || payload?.invokedBy) return true;
-  if (payload?.subagentType || payload?.subagent_type || payload?.agentType) return true;
-  const convId = typeof payload?.conversationId === 'string' ? payload.conversationId : '';
-  const active = state || readChainState();
-  if (convId && active?.subagentConversations?.[convId]) return true;
-  return typeof payload?.lastUserInput === 'string' && SUBAGENT_PROMPT_RE.test(payload.lastUserInput);
+  const p = typeof payload === 'string' ? { conversationId: payload } : (payload || {});
+  if (p.isSubagent === true || p.parentConversationId || p.parent_conversation_id || p.invokedBy) return true;
+  if (p.subagentType || p.subagent_type || p.agentType || (p.sender && p.sender !== 'user' && p.sender !== 'human')) return true;
+  const convId = typeof p.conversationId === 'string' ? p.conversationId : '';
+  if (!convId) return false;
+  const res = resolveSubagentContext(convId, p.appDataDir || '', p, state);
+  if (!res.isSubagent) return false;
+  if (res.source !== 'registry') {
+    const meta = { detected: res.source, ...(res.parent ? { parent: res.parent } : {}) };
+    if (state) markSubagentInState(state, convId, meta); else registerSubagent(convId, meta);
+  }
+  return true;
 }
-
-export function registerSubagent(convId, meta = {}, filePath = getChainStatePath()) {
-  if (!convId || typeof convId !== 'string') return;
+export function registerSubagent(convIdOrPayload, meta = {}, filePath = getChainStatePath()) {
+  const isObj = convIdOrPayload && typeof convIdOrPayload === 'object', convId = isObj ? (convIdOrPayload.conversationId || '') : convIdOrPayload;
+  const tPath = (isObj ? (convIdOrPayload.transcriptPath || convIdOrPayload.transcript_path) : null) || meta?.parentTranscriptPath || meta?.transcriptPath || '';
+  const extraIds = tPath ? extractSpawnedIdsFromTranscript(tPath, typeof convId === 'string' ? convId : '') : [];
+  const targets = isObj ? extraIds : (typeof convId === 'string' && convId ? [convId, ...extraIds] : extraIds);
+  if (targets.length === 0) return;
   withStateLock(filePath, () => {
     const state = readChainState(filePath);
-    state.subagentConversations[convId] = { ...meta, registeredAt: new Date().toISOString() };
+    for (const id of targets) markSubagentInState(state, id, meta);
     writeChainState(state, filePath);
   });
 }
-
 export function updateConversationState(convId = 'default', patch = {}, filePath = getChainStatePath()) {
   const id = convId || 'default';
   return withStateLock(filePath, () => {
     const state = readChainState(filePath);
+    if (skipIfSubagent(state, id, filePath)) return null;
     const prev = state.conversations[id] || {};
     state.conversations[id] = buildConvEntry(prev, { sessionPatch: typeof patch === 'function' ? patch(buildConvEntry(prev, {})) : patch });
     writeChainState(state, filePath);
     return state.conversations[id];
   });
 }
-
-export function resetChainState({ conversationId = '', lastUserInput = '', turnAnchor = '', resetTurn = false, resetSession = false, sessionPatch = {}, filePath = getChainStatePath() } = {}) {
+export function updateTelemetrySnapshot(convId = 'default', patch = {}, filePath = getChainStatePath()) {
+  const id = convId || 'default';
   return withStateLock(filePath, () => {
     const state = readChainState(filePath);
-    const id = conversationId || 'default';
-    state.conversations[id] = buildConvEntry(state.conversations[id], { count: 0, userInput: lastUserInput, turnAnchor, resetTurn, resetSession, sessionPatch });
+    if (state.subagentConversations[id] || isKnownSubagent(id, state)) state.subagentConversations[id] = { ...(state.subagentConversations[id] || {}), ...patch };
+    else state.conversations[id] = buildConvEntry(state.conversations[id] || {}, { sessionPatch: patch });
     writeChainState(state, filePath);
+  });
+}
+export function resetChainState({ conversationId = '', lastUserInput = '', turnAnchor = '', resetTurn = false, resetSession = false, sessionPatch = {}, filePath = getChainStatePath() } = {}) {
+  return withStateLock(filePath, () => {
+    const state = readChainState(filePath), id = conversationId || 'default';
+    if (!skipIfSubagent(state, id, filePath)) {
+      state.conversations[id] = buildConvEntry(state.conversations[id], { count: 0, userInput: lastUserInput, turnAnchor, resetTurn, resetSession, sessionPatch });
+      writeChainState(state, filePath);
+    }
     return state;
   });
 }
-
 export function recordToolCall({ toolName = '', payload = {}, turnAnchor = '', filePath = getChainStatePath() } = {}) {
-  const convId = typeof payload?.conversationId === 'string' && payload.conversationId ? payload.conversationId : 'default';
-  const userInput = typeof payload?.lastUserInput === 'string' ? payload.lastUserInput : '';
+  const convId = typeof payload?.conversationId === 'string' && payload.conversationId ? payload.conversationId : 'default', userInput = typeof payload?.lastUserInput === 'string' ? payload.lastUserInput : '';
   return withStateLock(filePath, () => {
     const state = readChainState(filePath);
-    const prev = state.conversations[convId] || {};
-    const changed = isTurnChanged(prev, userInput, turnAnchor);
-    const bare = String(toolName).replace(/^default_api:/i, '');
+    if (skipIfSubagent(state, payload, filePath)) return { allowed: true, count: 0 };
+    const prev = state.conversations[convId] || {}, changed = isTurnChanged(prev, userInput, turnAnchor), bare = String(toolName).replace(/^default_api:/i, '');
     const nextCount = (bare === 'invoke_subagent' || changed) ? 0 : (prev.consecutiveCalls || 0) + 1;
     state.conversations[convId] = buildConvEntry(prev, { count: nextCount, userInput, turnAnchor });
     writeChainState(state, filePath);
     const maxCalls = resolveMaxChainCalls();
-    if (Number.isFinite(maxCalls) && nextCount > maxCalls && bare !== 'invoke_subagent') {
-      return { allowed: false, exitCode: 2, count: nextCount, message: `VIOLATION (Rule 04 / Rule 05): Lead tool-chaining bound reached (${maxCalls} consecutive calls).` };
-    }
+    if (Number.isFinite(maxCalls) && nextCount > maxCalls && bare !== 'invoke_subagent') return { allowed: false, exitCode: 2, count: nextCount, message: `VIOLATION (Rule 04 / Rule 05): Lead tool-chaining bound reached (${maxCalls} consecutive calls).` };
     return { allowed: true, count: nextCount };
   });
 }
-
-export function getTurnTelemetryState({ conversationId = 'default', lastUserInput = '', turnAnchor = '', filePath = getChainStatePath() } = {}) {
-  return buildConvEntry(readChainState(filePath).conversations[conversationId || 'default'], { userInput: lastUserInput, turnAnchor });
-}
-
+export const getTurnTelemetryState = ({ conversationId = 'default', lastUserInput = '', turnAnchor = '', filePath = getChainStatePath() } = {}) => buildConvEntry(readChainState(filePath).conversations[conversationId || 'default'], { userInput: lastUserInput, turnAnchor });
 export function incrementTurnTelemetryCounter({ conversationId = 'default', lastUserInput = '', turnAnchor = '', field, filePath = getChainStatePath() } = {}) {
   const id = conversationId || 'default';
   return withStateLock(filePath, () => {
     const state = readChainState(filePath);
-    const entry = buildConvEntry(state.conversations[id], { userInput: lastUserInput, turnAnchor });
-    const nextVal = (entry[field] || 0) + 1;
-    const syncSub = field === 'subagentGateDenies' || field === 'subagentCardGateDenies';
-    const patch = syncSub ? { subagentGateDenies: nextVal, subagentCardGateDenies: nextVal } : { [field]: nextVal };
-    state.conversations[id] = buildConvEntry(entry, { userInput: lastUserInput, turnAnchor, sessionPatch: patch });
+    if (skipIfSubagent(state, id, filePath)) return null;
+    const entry = buildConvEntry(state.conversations[id], { userInput: lastUserInput, turnAnchor }), nextVal = (entry[field] || 0) + 1, syncSub = field === 'subagentGateDenies' || field === 'subagentCardGateDenies';
+    state.conversations[id] = buildConvEntry(entry, { userInput: lastUserInput, turnAnchor, sessionPatch: syncSub ? { subagentGateDenies: nextVal, subagentCardGateDenies: nextVal } : { [field]: nextVal } });
     writeChainState(state, filePath);
     return state.conversations[id];
   });
 }
-
-export function markFallbackRendered({ conversationId = 'default', lastUserInput = '', turnAnchor = '', filePath = getChainStatePath() } = {}) {
-  return updateConversationState(conversationId, { fallbackRendered: true, telemetryUserInput: lastUserInput, lastTurnAnchor: turnAnchor }, filePath);
-}
-
-export function resetTurnTelemetry({ conversationId = '', lastUserInput = '', filePath = getChainStatePath() } = {}) {
-  return resetChainState({ conversationId: conversationId || 'default', lastUserInput, resetTurn: true, filePath });
-}
+export const markFallbackRendered = ({ conversationId = 'default', lastUserInput = '', turnAnchor = '', filePath = getChainStatePath() } = {}) => updateConversationState(conversationId, { fallbackRendered: true, telemetryUserInput: lastUserInput, lastTurnAnchor: turnAnchor }, filePath);
+export const resetTurnTelemetry = ({ conversationId = '', lastUserInput = '', filePath = getChainStatePath() } = {}) => resetChainState({ conversationId: conversationId || 'default', lastUserInput, resetTurn: true, filePath });

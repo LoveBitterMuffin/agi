@@ -46,21 +46,22 @@ async function main() {
   const explicitWs = Boolean(payload?.workspaceRoot || payload?.workspace || payload?.cwd || process.env.ANTIGRAVITY_WORKSPACE || process.env.WORKSPACE_ROOT);
   const workspace = resolveWorkspaceRoot(payload);
   let memRes = { initialized: false };
+  const safe = isSafeWorkspace(workspace, explicitWs);
 
-  if (isSafeWorkspace(workspace, explicitWs)) {
+  if (safe) {
     if (isProjectRoot(workspace) || explicitWs) {
       try { syncWorkspace(workspace); } catch (err) { console.error(`SessionStart sync warning: ${err.message}`); }
     }
     try { memRes = ensureCarpatiMemory(workspace); } catch (err) { console.error(`SessionStart memory init warning: ${err.message}`); }
   }
 
-  const brief = buildL0Brief(workspace);
+  const brief = safe ? buildL0Brief(workspace) : '';
   const convId = typeof payload?.conversationId === 'string' && payload.conversationId.trim() ? payload.conversationId.trim() : 'default';
   resetChainState({
     conversationId: convId,
     resetTurn: true,
     resetSession: true,
-    sessionPatch: { memoryInitialized: memRes.initialized || fs.existsSync(path.join(workspace, 'memory')), memoryBriefInjected: Boolean(brief) }
+    sessionPatch: { memoryInitialized: Boolean(safe && (memRes.initialized || fs.existsSync(path.join(workspace, 'memory')))), memoryBriefInjected: Boolean(brief) }
   });
 
   const { version, agentCount, skillCount } = readPluginStats();

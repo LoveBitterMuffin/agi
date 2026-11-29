@@ -32,7 +32,14 @@ function ConvertTo-AsciiSlug {
     return $slug
 }
 
-$memoryDir = Join-Path $RootDir "memory"
+$resolvedRoot = if (Test-Path -LiteralPath $RootDir) {
+    (Resolve-Path -LiteralPath $RootDir).Path
+} else {
+    $cwdPath = (Get-Location).ProviderPath
+    $combined = if ([System.IO.Path]::IsPathRooted($RootDir)) { $RootDir } else { Join-Path $cwdPath $RootDir }
+    [System.IO.Path]::GetFullPath($combined)
+}
+$memoryDir = Join-Path $resolvedRoot "memory"
 $inboxDir = Join-Path $memoryDir "raw\inbox"
 $vaultDir = Join-Path $memoryDir "raw\vault"
 $currentYear = (Get-Date).ToString("yyyy")
@@ -40,7 +47,7 @@ $currentYear = (Get-Date).ToString("yyyy")
 if (-not (Test-Path $vaultDir)) { New-Item -ItemType Directory -Path $vaultDir -Force | Out-Null }
 
 $inboxFiles = if (Test-Path $inboxDir) {
-    @(Get-ChildItem -Path (Join-Path $inboxDir "*") -Exclude ".gitkeep" -File -ErrorAction SilentlyContinue)
+    @(Get-ChildItem -Path $inboxDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne ".gitkeep" })
 } else { @() }
 
 if ($inboxFiles.Count -eq 0) {
@@ -70,7 +77,7 @@ foreach ($file in $inboxFiles) {
 
     # Move to Vault
     Move-Item -Path $file.FullName -Destination $vaultTarget -Force
-    $lineCount = @(Get-Content $vaultTarget -Encoding UTF8).Count
+    $lineCount = [System.IO.File]::ReadAllLines($vaultTarget, $utf8NoBom).Length
 
     Write-Host "[INGESTED] $($file.Name) -> $vaultFileName ($lineCount lines, SHA256: $($hash.Substring(0,12))...)" -ForegroundColor Green
     Write-Host "           Pointers available: lines 1-$lineCount" -ForegroundColor DarkGray
