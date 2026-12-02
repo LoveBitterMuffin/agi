@@ -2,7 +2,7 @@
 name: lint-and-validate
 description: "Automatic quality control, linting, and static analysis procedures. Use after every code modification to ensure syntax correctness and project standards. Triggers on keywords: lint, format, check, validate, types, static analysis."
 when_to_use: "When running linters, type checkers, or code formatters. After any code change that needs quality validation."
-allowed-tools: Read, Glob, Grep, Bash
+allowed-tools: read_file, run_command
 version: 1.0.0
 ---
 
@@ -42,6 +42,7 @@ version: 1.0.0
 
 | Script | Purpose | Command |
 |--------|---------|---------|
-| `scripts/lint_runner.py` | Unified lint check | `python scripts/lint_runner.py <project_path>` |
-| `scripts/type_coverage.py` | Type coverage analysis | `python scripts/type_coverage.py <project_path>` |
+| `scripts/audit-code.ps1` | Micro-modularity & anti-slop code check | `powershell -ExecutionPolicy Bypass -File scripts/audit-code.ps1` |
+| `scripts/validate_kit.py` | Plugin & frontmatter validation | `python -B scripts/validate_kit.py` |
+| `scripts/checklist.py` | Unified lint & type checklist | `python scripts/checklist.py <project_path> --skip-runtime` |
 

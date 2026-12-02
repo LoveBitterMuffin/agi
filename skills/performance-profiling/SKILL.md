@@ -2,7 +2,7 @@
 name: performance-profiling
 description: Performance profiling principles. Measurement, analysis, and optimization techniques.
 when_to_use: "When diagnosing performance issues, running Lighthouse audits, analyzing bundle size, or optimizing Core Web Vitals."
-allowed-tools: Read, Glob, Grep, Bash
+allowed-tools: read_file, run_command
 version: 1.0.0
 ---
 
@@ -16,7 +16,8 @@ version: 1.0.0
 
 | Script | Purpose | Usage |
 |--------|---------|-------|
-| `scripts/lighthouse_audit.py` | Lighthouse performance audit | `python scripts/lighthouse_audit.py https://example.com` |
+| `scripts/verify_all.py` | Runtime & bundle performance suite | `python scripts/verify_all.py . --url https://example.com` |
+| `scripts/checklist.py` | Fast runtime performance checklist | `python scripts/checklist.py . --url https://example.com` |
 
 ---
 

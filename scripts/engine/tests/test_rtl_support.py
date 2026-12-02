@@ -19,10 +19,9 @@ import unittest
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = SCRIPTS_DIR.parent / "data"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-from core import CSV_CONFIG, RTL_LEVELS, search  # noqa: E402
+from core import CSV_CONFIG, DATA_DIR, RTL_LEVELS, search  # noqa: E402
 
 RTL_COLUMN = "rtl_level"
 RTL_DOMAINS = ("style", "product")

@@ -6,8 +6,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { isKnownSubagent, readChainState, recordToolCall, resolveSubagentContext } from '../hooks/tool-chain-state.mjs';
 import { evaluateMemoryAndLifecycleGate, extractFileTarget, isSpecArtifactPath } from '../hooks/gate-lifecycle.mjs';
-import { evaluatePreInvocation } from '../hooks/quad-loop-guard.mjs';
-import { cleanPath, NEGATION_RE, scanTranscriptLifecycle } from '../hooks/memory-bootstrap.mjs';
+import { evaluatePreInvocation, evaluateStop, inspectTurnTranscript } from '../hooks/quad-loop-guard.mjs';
+import { cleanPath, NEGATION_RE, resolveTranscriptPath, scanTranscriptLifecycle } from '../hooks/memory-bootstrap.mjs';
+import { PLUGIN_ROOT, resolveRuntimeStateDir, resolveWorkspaceRoot } from '../hooks/fs-atomic.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -107,12 +108,26 @@ test('AC-01: PostToolUse invoke_subagent extracts spawned ID from transcript and
 
 test('AC-04 & AC-05: hooks.json structure and gate-lifecycle research subagent bypass', () => {
   const hooks = JSON.parse(fs.readFileSync('C:/Users/Дмитрий/.gemini/config/plugins/antigravity-unified-core/hooks.json', 'utf8'));
-  const postHooks = hooks.agi.PostToolUse.flatMap((p) => p.hooks.map((h) => h.command));
+  assert.ok(hooks.auc && hooks.auc.enabled === true);
+  assert.equal(hooks.agi, undefined);
+  const sec = hooks.auc;
+  const postHooks = sec.PostToolUse.flatMap((p) => p.hooks.map((h) => h.command));
   assert.equal(postHooks.some((cmd) => cmd.includes('audit-restraint')), false);
 
-  const preMatchers = hooks.agi.PreToolUse.map((p) => p.matcher);
+  const preMatchers = sec.PreToolUse.map((p) => p.matcher);
   assert.ok(preMatchers.includes('read_file'));
   assert.ok(preMatchers.includes('view_file'));
+  assert.ok(preMatchers.includes('swarm'));
+  assert.ok(preMatchers.includes('send_message'));
+  for (const m of ['write_file', 'edit_file', 'create_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content']) {
+    const entry = sec.PreToolUse.find((p) => p.matcher === m);
+    assert.ok(entry?.hooks?.some((h) => h.command.includes('audit-restraint.mjs')), `Missing audit-restraint.mjs on PreToolUse ${m}`);
+  }
+  const postMatchers = sec.PostToolUse.map((p) => p.matcher);
+  assert.ok(postMatchers.includes('swarm'));
+  assert.ok(postMatchers.includes('send_message'));
+  const stopCmds = sec.Stop.map((h) => h.command);
+  assert.equal(stopCmds.some((cmd) => cmd.includes('reset-tool-chain')), false);
 
   const researchPayload = { toolCall: { name: 'invoke_subagent', args: { TypeName: 'research', Role: 'Scout' } } };
   const res = evaluateMemoryAndLifecycleGate('invoke_subagent', researchPayload, {
@@ -124,4 +139,48 @@ test('AC-04 & AC-05: hooks.json structure and gate-lifecycle research subagent b
     isSubagent: false
   });
   assert.equal(res.allowed, true);
+});
+
+test('AC-02 & AC-03: workspacePaths, subagent PreInvocation/Stop exemption, nested transcript steps, and Gate 3 PLUGIN_ROOT audit', () => {
+  assert.equal(resolveWorkspaceRoot({ workspacePaths: ['C:/proj/alpha'] }), path.resolve('C:/proj/alpha'));
+  const origCwd = process.cwd();
+  process.chdir(PLUGIN_ROOT);
+  try {
+    const prevWs = process.env.ANTIGRAVITY_WORKSPACE;
+    delete process.env.ANTIGRAVITY_WORKSPACE;
+    assert.notEqual(resolveRuntimeStateDir({}), PLUGIN_ROOT);
+    assert.equal(resolveRuntimeStateDir({ workspacePaths: [PLUGIN_ROOT] }), PLUGIN_ROOT);
+    if (prevWs !== undefined) process.env.ANTIGRAVITY_WORKSPACE = prevWs;
+  } finally {
+    process.chdir(origCwd);
+  }
+
+  const tmp = makeTempDir();
+  const statePath = path.join(tmp, 'chain.json');
+  const directTranscript = path.join(tmp, 'direct.jsonl');
+  const brainConvId = 'brain-fallback-123';
+  const brainFile = path.join(tmp, 'brain', brainConvId, '.system_generated', 'logs', 'transcript.jsonl');
+  fs.mkdirSync(path.dirname(brainFile), { recursive: true });
+  fs.writeFileSync(directTranscript, [
+    JSON.stringify({ step: { type: 'USER_INPUT', userInput: { items: [{ text: 'build feature' }] } } }),
+    JSON.stringify({ type: 'PLANNER_RESPONSE', plannerResponse: { response: 'Done', toolCalls: [{ name: 'write_file', args: JSON.stringify({ Path: 'src/a.mjs' }) }, { name: 'run_command', args: { CommandLine: `powershell -File "${path.join(PLUGIN_ROOT, 'scripts', 'audit-memory.ps1')}"` } }] } })
+  ].join('\n') + '\n', 'utf8');
+  fs.writeFileSync(brainFile, '{"type":"USER_INPUT","content":"from brain"}\n', 'utf8');
+
+  assert.equal(resolveTranscriptPath({ transcriptPath: directTranscript, conversationId: brainConvId, appDataDir: tmp }), directTranscript);
+  assert.equal(resolveTranscriptPath({ conversationId: brainConvId, appDataDir: tmp }), brainFile);
+
+  const parsed = inspectTurnTranscript(directTranscript, 'build feature');
+  assert.equal(parsed.available, true);
+  assert.equal(parsed.hasWork, true);
+  assert.equal(parsed.hasMemoryAudited, true);
+
+  process.env.ANTIGRAVITY_CHAIN_STATE_PATH = statePath;
+  try {
+    assert.deepEqual(evaluatePreInvocation({ conversationId: 'sub-direct', isSubagent: true, transcriptPath: directTranscript, lastUserInput: 'build feature' }), {});
+    assert.deepEqual(evaluateStop({ conversationId: 'sub-direct', isSubagent: true, terminationReason: 'NO_TOOL_CALL', transcriptPath: directTranscript, lastUserInput: 'build feature' }), {});
+  } finally {
+    delete process.env.ANTIGRAVITY_CHAIN_STATE_PATH;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });

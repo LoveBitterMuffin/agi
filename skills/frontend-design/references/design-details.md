@@ -765,7 +765,7 @@ The Reference Vocabulary (Section 10) names patterns. The Block Library implemen
 
 ### 12.A File Location
 ```
-.agents/skills/frontend-design/blocks/
+blocks/ (virtual schema — directory does not exist on disk; generate inline)
   hero/
     asymmetric-split.md
     editorial-manifesto.md

@@ -1,7 +1,7 @@
 ---
 name: pc-games
 description: PC and console game development principles. Engine selection, platform features, optimization strategies.
-allowed-tools: Read, Write, Edit, Glob, Grep
+allowed-tools: read_file, write_file, edit_file, run_command
 ---
 
 # PC/Console Game Development

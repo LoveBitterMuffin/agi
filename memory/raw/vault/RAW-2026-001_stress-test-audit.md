@@ -1,7 +1,7 @@
 # RAW-2026-001: Baseline Stress-Test & Documentation Parity Audit
 
 - **Date:** 2026-11-28T19:42:26Z
-- **Target:** `antigravity-unified-core` (`AGI v1.5.0`)
+- **Target:** `antigravity-unified-core` (`AUC v1.5.0`)
 - **Sources:** `baseline_cli_metrics.json`, `baseline_stress_metrics.json`, static workspace audit
 
 ## 1. System Inventory & CLI/Test Suite Baseline
@@ -41,4 +41,4 @@
 - **Agents (`agents/*.md`):** `sub_agent_color_stylist.md`, `sub_agent_ux_stylist.md`, `sub_agent_ui_stylist.md`, `project-planner.md` missing `run_command`/`call_mcp_tool` in `tools:` frontmatter; `sub_agent_ui_stylist.md:57` bans terminal shell commands while mandating `ui-search.py`; `project-planner.md` references legacy `CODEBASE.md` and `Claude Write tool`; `security-auditor.md:65` references non-existent `scripts/security_scan.py` instead of `skills/vulnerability-scanner/scripts/security_scan.py`; all 24 agents contain `handwriting_system/src` leftovers.
 - **Skills & References:** `skills/orchestrate/SKILL.md:90` lists `20 total` agents instead of `24`; `skills/design-spec/SKILL.md:23` references missing `.agents/rules/design-rules.md`; `skills/release-audit/SKILL.md` and `skills/wiki-brief/SKILL.md` contain `handwriting_system/src/`; `references/mcp-catalog.md` lists ghost agents (`product-designer`, `codebase-scout`) and outdated Figma tool names (`get_design_context`, `use_figma`, `create_new_file`, `generate_diagram`, `get_code_connect_map`).
 - **Rules & Docs:** `rules/00..05` and `rules/AGENTS.md` contain `handwriting_system/src`; `rules/02-spec-first-protocol.md:64` references ghost `defect-fixer`; `rules/04` omits `hooks/audit-restraint.mjs`; `rules/AGENTS.md:158,161` uses `hooks/agent-registry.mjs` instead of `.agents/hooks/agent-registry.mjs`; `CHANGELOG.md` and `README.md` misrepresent `ANTIGRAVITY_MAX_CHAIN_CALLS` (defaults to `5`, unlimited only when set to `unlimited`) and `CHANGELOG.md:24` references dead `hooks/tool-chain-hooks.mjs`.
-- **Carpati Memory:** `MEMORY.md`, `project-conventions.md`, `tech-decisions.md` referenced legacy AG Kit, CalVer, and `manifest.json` instead of `AGI v1.5.0` SemVer, `plugin.json`, and `hooks.json`; `MOC.md` and `Index.md` did not link all memory files.
+- **Carpati Memory:** `MEMORY.md`, `project-conventions.md`, `tech-decisions.md` referenced legacy AG Kit, CalVer, and `manifest.json` instead of `AUC v1.5.0` SemVer, `plugin.json`, and `hooks.json`; `MOC.md` and `Index.md` did not link all memory files.

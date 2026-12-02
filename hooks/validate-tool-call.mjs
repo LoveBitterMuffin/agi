@@ -4,6 +4,7 @@ import process from 'node:process';
 import { isMainModule, readStdinText, resolveWorkspaceRoot } from './fs-atomic.mjs';
 import { evaluateCommand } from './command-guard.mjs';
 import { evaluateMemoryAndLifecycleGate } from './gate-lifecycle.mjs';
+import { resolveTranscriptPath } from './memory-bootstrap.mjs';
 import { evaluatePreSubagent, inspectTurnTranscript } from './quad-loop-guard.mjs';
 import { getTurnTelemetryState, isKnownSubagent, readChainState, recordToolCall } from './tool-chain-state.mjs';
 
@@ -46,7 +47,7 @@ function evaluatePayload(payload) {
   const command = extractCommand(payload);
   if (command) {
     const cmdEval = evaluateCommand(command);
-    if (!cmdEval.allowed) return deny(`BLOCKED by AGI (${cmdEval.rule}): ${cmdEval.reason}.`);
+    if (!cmdEval.allowed) return deny(`BLOCKED by AUC (${cmdEval.rule}): ${cmdEval.reason}.`);
   }
   const toolName = extractToolName(payload);
   const bareTool = toolName.replace(/^default_api:/i, '').toLowerCase();
@@ -54,7 +55,8 @@ function evaluatePayload(payload) {
   const userInput = typeof payload?.lastUserInput === 'string' ? payload.lastUserInput : '';
   const state = readChainState();
   const isSubagent = isKnownSubagent(payload, state);
-  const transcript = payload?.transcriptPath ? inspectTurnTranscript(payload.transcriptPath, userInput) : { available: false, turnAnchor: '' };
+  const tPath = resolveTranscriptPath(payload);
+  const transcript = tPath ? inspectTurnTranscript(tPath, userInput) : { available: false, turnAnchor: '' };
   const convEntry = getTurnTelemetryState({ conversationId: convId, lastUserInput: userInput, turnAnchor: transcript.turnAnchor });
   const lifecycle = evaluateMemoryAndLifecycleGate(toolName, payload, { convId, userInput, state, convEntry, transcript, workspace: resolveWorkspaceRoot(payload), isSubagent });
   if (!lifecycle.allowed) return deny(lifecycle.reason);
@@ -62,7 +64,7 @@ function evaluatePayload(payload) {
     const subGate = evaluatePreSubagent(payload);
     if (!subGate.allowed) return deny(subGate.reason);
   }
-  if (!isSubagent) {
+  if (!isSubagent && bareTool !== 'ask_question') {
     const chainResult = handleToolChainBound(toolName, payload);
     if (!chainResult.allowed) return deny(chainResult.message);
   }
@@ -75,7 +77,7 @@ async function main() {
     const raw = await readStdinText();
     if (raw && raw.trim()) payload = JSON.parse(raw);
   } catch (error) {
-    console.error(`AGI hook warning: ${error instanceof SyntaxError ? 'Antigravity sent invalid JSON; allowing call.' : error.message}`);
+    console.error(`AUC hook warning: ${error instanceof SyntaxError ? 'Antigravity sent invalid JSON; allowing call.' : error.message}`);
     return allow();
   }
   return evaluatePayload(payload);

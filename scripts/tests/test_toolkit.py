@@ -4,6 +4,8 @@ import ast
 import importlib.util
 import json
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -45,10 +47,10 @@ class ToolkitRegressionTests(unittest.TestCase):
     def test_plugin_and_hooks_manifests_are_valid(self):
         plugin = json.loads((TOOLKIT / "plugin.json").read_text("utf-8"))
         hooks = json.loads((TOOLKIT / "hooks.json").read_text("utf-8"))
-        self.assertEqual("agi", plugin.get("name"))
+        self.assertIn(plugin.get("name"), ("antigravity-unified-core", "auc", "agi"))
         self.assertTrue(component_registry.is_semver(plugin.get("version")))
         self.assertTrue((TOOLKIT / plugin["logo"]).is_file())
-        self.assertIsInstance(hooks.get("agi"), dict)
+        self.assertTrue(isinstance(hooks.get("auc") or hooks.get("agi"), dict))
 
     def test_security_scanner_ignores_patterns_inside_strings(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -157,7 +159,7 @@ class ToolkitRegressionTests(unittest.TestCase):
         for dirname in ("agents", "skills", "rules", "scripts", "templates", "harness"):
             self.assertTrue((TOOLKIT / dirname).is_dir(), f"Missing directory: {dirname}")
         ps1_files = sorted(SCRIPTS.glob("*.ps1"))
-        self.assertEqual(26, len(ps1_files))
+        self.assertEqual(25, len(ps1_files))
         for path in ps1_files:
             raw = path.read_bytes()
             text = raw.decode("utf-8")
@@ -209,6 +211,35 @@ class ToolkitRegressionTests(unittest.TestCase):
             if isinstance(node, ast.FunctionDef) and node.end_lineno and (node.end_lineno - node.lineno + 1) > 30
         ]
         self.assertEqual([], too_long)
+
+    def test_data_dir_resolves_to_root_without_scripts_data_duplicate(self):
+        self.assertFalse((SCRIPTS / "data").exists())
+        core_mod = load_module("agkit_engine_core", SCRIPTS / "engine/core.py")
+        self.assertEqual((TOOLKIT / "data").resolve(), core_mod.DATA_DIR.resolve())
+
+    def test_manifest_and_dependency_graph_clis_pass_on_auc_plugin(self):
+        cmds = (
+            [str(SCRIPTS / "component_registry.py"), "--json"],
+            [str(SCRIPTS / "generate_manifest.py"), "--check"],
+            [str(SCRIPTS / "dependency_graph.py"), "--check"],
+        )
+        for args in cmds:
+            proc = subprocess.run([sys.executable, "-B", *args], capture_output=True, text=True, check=False)
+            self.assertEqual(0, proc.returncode, f"{args} failed: {proc.stdout}\n{proc.stderr}")
+
+    def test_generate_manifest_and_graph_roundtrip_and_drift_detection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copy2(TOOLKIT / "plugin.json", root / "plugin.json")
+            shutil.copy2(TOOLKIT / "hooks.json", root / "hooks.json")
+            [shutil.copytree(TOOLKIT / folder, root / folder) for folder in ("agents", "skills", "rules")]
+            run_py = lambda *a: subprocess.run([sys.executable, "-B", *a], capture_output=True, text=True)
+            self.assertEqual(0, run_py(str(SCRIPTS / "generate_manifest.py"), str(root)).returncode)
+            self.assertEqual(0, run_py(str(SCRIPTS / "generate_manifest.py"), str(root), "--check").returncode)
+            (root / "manifest.json").write_text("{}\n", "utf-8")
+            self.assertEqual(1, run_py(str(SCRIPTS / "generate_manifest.py"), str(root), "--check").returncode)
+            self.assertEqual(0, run_py(str(SCRIPTS / "dependency_graph.py"), str(root)).returncode)
+            self.assertEqual(0, run_py(str(SCRIPTS / "dependency_graph.py"), str(root), "--check").returncode)
 
 
 if __name__ == "__main__":

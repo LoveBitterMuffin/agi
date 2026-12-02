@@ -3,14 +3,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { isMainModule, readStdinText, resolveWorkspaceRoot, tryParseJson, withStateLock, writeJsonAtomic } from './fs-atomic.mjs';
+import { isMainModule, readStdinText, resolveRuntimeStateDir, resolveWorkspaceRoot, tryParseJson, withStateLock, writeJsonAtomic } from './fs-atomic.mjs';
 import { extractFileTarget, getToolArgs, isCodeMutationPath, isSpecArtifactPath } from './gate-lifecycle.mjs';
-import { extractSpawnedIdsFromTranscript, isMemoryPath, isMemoryScriptCmd, resolveBrainTranscriptPath } from './memory-bootstrap.mjs';
+import { captureRlFromAskQuestion, isUiOrEditorialFile } from './intent-router.mjs';
+import { extractSpawnedIdsFromTranscript, isMemoryPath, isMemoryScriptCmd, resolveTranscriptPath } from './memory-bootstrap.mjs';
 import { isKnownSubagent, registerSubagent, updateConversationState } from './tool-chain-state.mjs';
+import { auditUiContent } from '../scripts/audit-ui.mjs';
 
 const WRITE_TOOLS = new Set(['write_file', 'create_file', 'write_to_file']);
 const EDIT_TOOLS = new Set(['edit_file', 'replace_file_content', 'multi_replace_file_content']);
 const READ_TOOLS = new Set(['read_file', 'view_file']);
+const UI_AUDIT_TARGET_RE = /\.(?:tsx|jsx|vue|svelte|html|css|scss)$|(?:^|\/)locales\/ru\/[^/]+\.json$|\.ru\.json$/i;
+const UI_AUDIT_SKIP_RE = /(?:^|\/)(?:memory|scratch|tests|dist|node_modules)\//i;
 
 function extractConvId(payload) {
   const id = payload?.conversation_id ?? payload?.conversationId;
@@ -26,8 +30,7 @@ function extractSpawnedConvId(payload, convId = '') {
   const text = typeof result === 'string' ? result : JSON.stringify(result || '');
   const match = text.match(/conversationId["':=\s\\]+([a-zA-Z0-9_-]{8,})/i);
   if (match && match[1] !== convId) return match[1];
-  const given = payload?.transcript_path || payload?.transcriptPath;
-  const tPath = (given && fs.existsSync(given)) ? given : (convId && convId !== 'default' ? resolveBrainTranscriptPath(convId, payload?.appDataDir || '') : '');
+  const tPath = resolveTranscriptPath({ ...payload, conversationId: convId });
   const ids = extractSpawnedIdsFromTranscript(tPath, convId);
   return ids[0] || '';
 }
@@ -59,11 +62,11 @@ function extractErrorText(payload) {
   } catch { return ''; }
 }
 
-function handleCommandResult(convId, workspace, payload, isFailure) {
+function handleCommandResult(convId, stateDir, payload, isFailure) {
   const args = getToolArgs(payload), cmd = args.CommandLine ?? args.commandLine ?? args.command ?? payload?.commandLine ?? '';
   if (isFailure) {
     const exitCode = payload?.result?.exit_code ?? payload?.result?.exitCode ?? payload?.exitCode;
-    appendIncident(workspace, cmd, exitCode, extractErrorText(payload).slice(0, 500));
+    appendIncident(stateDir, cmd, exitCode, extractErrorText(payload).slice(0, 500));
     return {};
   }
   if (isMemoryScriptCmd(cmd)) {
@@ -75,18 +78,39 @@ function handleCommandResult(convId, workspace, payload, isFailure) {
   return {};
 }
 
+function runUiPostToolAudit(workspace, stateDir, target) {
+  const norm = String(target || '').replace(/\\/g, '/');
+  if (!norm || !UI_AUDIT_TARGET_RE.test(norm) || UI_AUDIT_SKIP_RE.test(norm)) return {};
+  const resolved = path.isAbsolute(target) ? target : path.resolve(workspace, target);
+  if (!fs.existsSync(resolved)) return {};
+  const { errors, warnings } = auditUiContent(fs.readFileSync(resolved, 'utf8'), resolved);
+  const findings = [...errors, ...warnings];
+  if (findings.length === 0) return {};
+  const lines = findings.slice(0, 5).map((f) => `[${f.rule}] ${f.file}:${f.line} - ${f.message}`);
+  const summary = `UI/Locale audit (${errors.length} error(s), ${warnings.length} warning(s)):\n${lines.join('\n')}`;
+  if (errors.length > 0) appendIncident(stateDir, `ui-audit:${target}`, 1, summary.slice(0, 500));
+  return { injectSteps: [{ systemMessage: { systemMessage: summary } }] };
+}
+
 function trackPostToolState(tool, convId, workspace, payload, isFailure) {
-  if (tool === 'run_command') return handleCommandResult(convId, workspace, payload, isFailure);
+  const stateDir = resolveRuntimeStateDir(payload);
+  if (tool === 'run_command') return handleCommandResult(convId, stateDir, payload, isFailure);
   if (isFailure) return {};
   if (tool === 'ask_question') {
-    updateConversationState(convId, { gate0Passed: true });
+    const rlRes = captureRlFromAskQuestion(payload, convId);
+    updateConversationState(convId, { gate0Passed: true, ...(rlRes.recorded ? { rlPollCompleted: true } : {}) });
+  } else if (tool === 'search_web') {
+    updateConversationState(convId, { factsVerified: true });
   } else if (READ_TOOLS.has(tool) && isMemoryPath(extractFileTarget(payload))) {
     updateConversationState(convId, { memoryRead: true });
   } else if (WRITE_TOOLS.has(tool) || EDIT_TOOLS.has(tool)) {
     const target = extractFileTarget(payload);
+    const uiPatch = !isKnownSubagent(payload) && isUiOrEditorialFile(target) ? { uiTouched: true } : {};
     if (WRITE_TOOLS.has(tool) && isSpecArtifactPath(target)) updateConversationState(convId, { specDrafted: true });
     else if (isMemoryPath(target)) updateConversationState(convId, { memoryRead: true });
-    else if (!isKnownSubagent(payload) && isCodeMutationPath(target)) updateConversationState(convId, { hasCodeMutation: true, memoryAudited: false });
+    else if (!isKnownSubagent(payload) && isCodeMutationPath(target)) updateConversationState(convId, { hasCodeMutation: true, memoryAudited: false, ...uiPatch });
+    else if (uiPatch.uiTouched) updateConversationState(convId, uiPatch);
+    return runUiPostToolAudit(workspace, stateDir, target);
   } else if (tool === 'invoke_subagent') {
     const spawned = extractSpawnedConvId(payload, convId);
     const args = getToolArgs(payload);

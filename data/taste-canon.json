@@ -1,0 +1,157 @@
+{
+  "version": "1.1.0",
+  "rules": [
+    {
+      "id": "VP-01",
+      "domain": "visual_proportions",
+      "pattern": "Golden Ratio (1.618) hierarchical scale and asymmetric focal split",
+      "polarity": 1,
+      "weight": 3,
+      "source": "Luca Pacioli / De Divina Proportione"
+    },
+    {
+      "id": "VP-02",
+      "domain": "visual_proportions",
+      "pattern": "Rule of Thirds focal anchoring over dead-center monotony",
+      "polarity": 1,
+      "weight": 2,
+      "source": "John Thomas Smith / Remarks on Rural Scenery"
+    },
+    {
+      "id": "VP-03",
+      "domain": "visual_proportions",
+      "pattern": "8pt spatial grid rhythm with generous negative whitespace",
+      "polarity": 1,
+      "weight": 3,
+      "source": "Swiss Grid / Spatial Rhythm"
+    },
+    {
+      "id": "VP-04",
+      "domain": "visual_proportions",
+      "pattern": "Modular typographic scales (1.25, 1.333, 1.414) for visual hierarchy",
+      "polarity": 1,
+      "weight": 2,
+      "source": "Robert Bringhurst / Elements of Typographic Style"
+    },
+    {
+      "id": "VP-05",
+      "domain": "visual_proportions",
+      "pattern": "Cramped uniform card clutter, arbitrary fixed widths, or synthetic corner crosshairs",
+      "polarity": -1,
+      "weight": -3,
+      "source": "R-41 / Anti-Slop Canon"
+    },
+    {
+      "id": "CH-01",
+      "domain": "color_harmony",
+      "pattern": "60-30-10 color hierarchy (dominant ground, secondary surface, 10% accent)",
+      "polarity": 1,
+      "weight": 3,
+      "source": "Editorial & Spatial Composition"
+    },
+    {
+      "id": "CH-02",
+      "domain": "color_harmony",
+      "pattern": "OKLCH perceptual uniformity with internal APCA contrast verification",
+      "polarity": 1,
+      "weight": 3,
+      "source": "Bjorn Ottosson OKLCH / Myndex APCA"
+    },
+    {
+      "id": "CH-03",
+      "domain": "color_harmony",
+      "pattern": "Itten and Albers simultaneous contrast with warm-cool temperature pairing",
+      "polarity": 1,
+      "weight": 2,
+      "source": "Josef Albers / Interaction of Color"
+    },
+    {
+      "id": "CH-04",
+      "domain": "color_harmony",
+      "pattern": "Muddy gray-on-gray text or generic purple-cyan gradient slop",
+      "polarity": -1,
+      "weight": -3,
+      "source": "R-41 / Anti-Slop Canon"
+    },
+    {
+      "id": "CH-05",
+      "domain": "color_harmony",
+      "pattern": "Harsh single-layer black drop shadows or synthetic status telemetry badges",
+      "polarity": -1,
+      "weight": -2,
+      "source": "R-41 / Anti-Slop Canon"
+    },
+    {
+      "id": "LC-01",
+      "domain": "literary_craft",
+      "pattern": "Active voice, concrete nouns, and muscular verbs over passive hedging",
+      "polarity": 1,
+      "weight": 3,
+      "source": "Strunk & White / George Orwell"
+    },
+    {
+      "id": "LC-02",
+      "domain": "literary_craft",
+      "pattern": "Rhythmic sentence length variance mixing punchy beats and flowing cadence",
+      "polarity": 1,
+      "weight": 3,
+      "source": "Gary Provost / Make Every Word Count"
+    },
+    {
+      "id": "LC-03",
+      "domain": "literary_craft",
+      "pattern": "Show-dont-tell precision with verifiable specifics and natural tone",
+      "polarity": 1,
+      "weight": 2,
+      "source": "Anton Chekhov / Editorial Craft"
+    },
+    {
+      "id": "LC-04",
+      "domain": "literary_craft",
+      "pattern": "AI filler cliches (delve into, tapestry, testament, game-changer, landscape)",
+      "polarity": -1,
+      "weight": -3,
+      "source": "R-41 / Anti-Slop Canon"
+    },
+    {
+      "id": "LC-05",
+      "domain": "literary_craft",
+      "pattern": "Sterile robotic prose, formulaic transitions, or self-referential lecturing",
+      "polarity": -1,
+      "weight": -3,
+      "source": "R-41 / Anti-Slop Canon"
+    },
+    {
+      "id": "DS-01",
+      "domain": "design_systems",
+      "pattern": "8-state component completeness (default, hover, active, focus-visible, disabled, loading, empty, error) and i18n/overflow resilience",
+      "polarity": 1,
+      "weight": 3,
+      "source": "CH-018 / RAW-2026-009"
+    },
+    {
+      "id": "DS-02",
+      "domain": "design_systems",
+      "pattern": "3-step errors (Fact-Cause-Recovery), 3-part empty states, and Verb+Object CTAs",
+      "polarity": 1,
+      "weight": 3,
+      "source": "CH-018 / RAW-2026-009"
+    },
+    {
+      "id": "DS-03",
+      "domain": "design_systems",
+      "pattern": "Fake operational telemetry (pulsing status dots, System: Ready, toxic oops copy)",
+      "polarity": -1,
+      "weight": -3,
+      "source": "CH-018 / RAW-2026-009"
+    },
+    {
+      "id": "DS-04",
+      "domain": "design_systems",
+      "pattern": "Dark-pattern consent asymmetry or pre-checked marketing toggles",
+      "polarity": -1,
+      "weight": -3,
+      "source": "CH-018 / RAW-2026-009"
+    }
+  ]
+}

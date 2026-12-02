@@ -19,9 +19,14 @@ export function getToolArgs(payload = {}) {
 }
 
 export function extractFileTarget(payload = {}) {
-  const args = getToolArgs(payload);
-  const keys = [args.Path, args.TargetFile, args.path, args.filePath, args.file_path, args.targetFile, args.file, args.File];
-  return cleanPath(keys.find((v) => typeof v === 'string' && v.trim()) ?? '');
+  const a = getToolArgs(payload);
+  return cleanPath([a.Path, a.TargetFile, a.path, a.filePath, a.file_path, a.targetFile, a.target_file, a.file, a.File].find((v) => typeof v === 'string' && v.trim()) ?? '');
+}
+
+export function extractCodeContent(args = {}) {
+  const direct = args.Content ?? args.CodeContent ?? args.content ?? args.codeContent ?? args.Replacement ?? args.ReplacementContent ?? args.replacement ?? args.replacementContent ?? args.Text ?? args.text;
+  if (typeof direct === 'string') return direct;
+  return Array.isArray(args.ReplacementChunks) ? args.ReplacementChunks.map((c) => c?.ReplacementContent ?? '').join('\n') : '';
 }
 
 export const isSpecArtifactPath = (fp) => Boolean(fp && typeof fp === 'string' && /(?:^|\/)SPEC-[A-Za-z0-9_-]+\.md$/i.test(cleanPath(fp)));
@@ -32,11 +37,11 @@ export function isCodeMutationPath(filePath) {
   return CODE_DIR_RE.test(cleaned) || CODE_EXT_RE.test(cleaned);
 }
 
-function isSingleLineTypoEdit(toolName, payload) {
+function isSmallLocalizedEdit(toolName, payload) {
   if (toolName !== 'edit_file' && toolName !== 'replace_file_content') return false;
-  const args = getToolArgs(payload), target = args.Target ?? args.target, rep = args.Replacement ?? args.replacement;
+  const a = getToolArgs(payload), target = a.Target ?? a.TargetContent ?? a.target ?? a.targetContent, rep = a.Replacement ?? a.ReplacementContent ?? a.replacement ?? a.replacementContent;
   if (typeof target !== 'string' || typeof rep !== 'string') return false;
-  return target.length > 0 && target.length <= 120 && rep.length <= 120 && !target.includes('\n') && !rep.includes('\n');
+  return target.length > 0 && target.length <= 600 && rep.length <= 600 && target.split(/\r?\n/).length <= 15 && rep.split(/\r?\n/).length <= 15;
 }
 
 export function isReadOnlySubagent(payload) {
@@ -84,27 +89,22 @@ export function denyWithCap(convId, userInput, turnAnchor, convEntry, field, rea
   return { allowed: false, decision: 'deny', reason: cappedReason };
 }
 
-export const SLOP_PATTERNS = [/APCA\s+(?:AAA|AA)\s+PASS/i, /STATUS\s*\/\/\s*NODE-PULSE/i, /v\d+\.\d+\.\d+\s*\/\/\s*SPEC/i, /HEX-AERO-DS\s*\/\/\s*v/i, /CARD\s*\/\/\s*CHAMFER/i];
+export const SLOP_PATTERNS = [/APCA\s+(?:AAA|AA)\s+PASS/i, /WCAG\s+2\.\d\s+(?:AAA|AA)\s+PASS/i, /APCA\s+Lc\s+\d+/i, /STATUS\s*\/\/\s*NODE-PULSE/i, /v\d+\.\d+\.\d+\s*\/\/\s*SPEC/i, /HEX-AERO-DS\s*\/\/\s*v/i, /CARD\s*\/\/\s*CHAMFER/i, /System:\s*Operational/i, /AI\s*Core:\s*Ready/i, /Status:\s*Online/i, /INITIALIZING\.\.\./i];
 
 function checkCodeQuality(payload, target) {
-  const args = getToolArgs(payload), content = String(args.Content ?? args.content ?? args.Replacement ?? args.replacement ?? args.Text ?? args.text ?? '');
-  const lines = content.split(/\r?\n/);
-  if (lines.length > 150 && !target.endsWith('.json') && !target.endsWith('AGENTS.md')) {
+  const content = extractCodeContent(getToolArgs(payload));
+  if (content.split(/\r?\n/).length > 150 && !target.endsWith('.json') && !target.endsWith('AGENTS.md')) {
     return { allowed: false, decision: 'deny', reason: 'Micro-Modularity Law Violation (Rule 04): New source file exceeds 150 lines ceiling.' };
   }
   if (!target.includes('/tests/') && !target.includes('\\tests\\')) {
-    for (const pat of SLOP_PATTERNS) {
-      if (pat.test(content)) return { allowed: false, decision: 'deny', reason: 'Anti-Slop Violation (Rule R-41): Synthetic telemetry or fake audit badge detected in code.' };
-    }
+    for (const pat of SLOP_PATTERNS) if (pat.test(content)) return { allowed: false, decision: 'deny', reason: 'Anti-Slop Violation (Rule R-41): Synthetic telemetry or fake audit badge detected in code.' };
   }
   return { allowed: true };
 }
 
 function checkSpecWrite(payload) {
-  const args = getToolArgs(payload), meta = args.ArtifactMetadata ?? args.artifactMetadata ?? {}, content = String(args.Content ?? args.content ?? '');
-  if (!(meta.RequestFeedback === true || meta.requestFeedback === true) || !/\bAC-\d+/i.test(content)) {
-    return { allowed: false, decision: 'deny', reason: 'Gate 1 SPEC Violation: SPEC-*.md must set ArtifactMetadata.RequestFeedback=true and include an AC-01 matrix.' };
-  }
+  const args = getToolArgs(payload), meta = args.ArtifactMetadata ?? args.artifactMetadata ?? {}, content = extractCodeContent(args);
+  if (!(meta.RequestFeedback === true || meta.requestFeedback === true) || !/\bAC-\d+/i.test(content)) return { allowed: false, decision: 'deny', reason: 'Gate 1 SPEC Violation: SPEC-*.md must set ArtifactMetadata.RequestFeedback=true and include an AC-01 matrix.' };
   return { allowed: true };
 }
 
@@ -143,6 +143,6 @@ export function evaluateMemoryAndLifecycleGate(toolName, payload, ctx) {
   if (!ctx.convEntry.memoryRead && !ctx.convEntry.memoryBriefInjected && !ctx.transcript?.hasMemoryRead) {
     return denyWithCap(ctx.convId, ctx.userInput, ctx.transcript?.turnAnchor || '', ctx.convEntry, 'memoryReadGateDenies', 'Carpati Memory Gate: Read memory/logs/ActiveSprintLog.md & memory/Index.md before modifying files or invoking subagents.');
   }
-  if (isSingleLineTypoEdit(tool, payload)) return checkCodeQuality(payload, target);
+  if (isSmallLocalizedEdit(tool, payload)) return checkCodeQuality(payload, target);
   return evaluateLeadGates(tool, payload, target, ctx);
 }

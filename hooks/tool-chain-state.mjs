@@ -5,13 +5,13 @@ import { tryParseJson, withStateLock, writeJsonAtomic } from './fs-atomic.mjs';
 import { detectSubagentFromTranscript, extractSpawnedIdsFromTranscript, resolveBrainTranscriptPath } from './memory-bootstrap.mjs';
 
 const SESSION_DEFAULTS = { memoryInitialized: false, memoryBriefInjected: false, memoryRead: false, gate0Passed: false, specDrafted: false, specApproved: false, hasCodeMutation: false, memoryAudited: false, lastInjectedMessage: '' };
-const TURN_DEFAULTS = { telemetryUserInput: '', lastTurnAnchor: '', stopTelemetryRetries: 0, stopGate3Retries: 0, subagentGateDenies: 0, subagentCardGateDenies: 0, memoryReadGateDenies: 0, gate0Denies: 0, gate1Denies: 0, lastDeniedPlannerOffset: null, fallbackRendered: false, telemetryInjectedTurn: '' };
+const TURN_DEFAULTS = { telemetryUserInput: '', lastTurnAnchor: '', stopTelemetryRetries: 0, stopGate3Retries: 0, stopRlRetries: 0, subagentGateDenies: 0, subagentCardGateDenies: 0, memoryReadGateDenies: 0, gate0Denies: 0, gate1Denies: 0, lastDeniedPlannerOffset: null, fallbackRendered: false, telemetryInjectedTurn: '', intentTasteUi: false, intentFactResearch: false, uiTouched: false, rlPollCompleted: false, factsVerified: false, lastIntentSig: '' };
 
 export const getChainStatePath = () => process.env.ANTIGRAVITY_CHAIN_STATE_PATH || path.join(process.env.USERPROFILE || process.env.HOME || '', '.gemini', 'antigravity', 'scratch', 'lead_tool_chain.json');
 export function resolveMaxChainCalls() {
   const raw = process.env.ANTIGRAVITY_MAX_CHAIN_CALLS;
-  if (!raw || raw.trim() === '') return 5;
-  return raw.trim().toLowerCase() === 'unlimited' ? Infinity : (Number(raw) > 0 ? Math.floor(Number(raw)) : 5);
+  if (!raw || raw.trim() === '') return Infinity;
+  return raw.trim().toLowerCase() === 'unlimited' ? Infinity : (Number(raw) > 0 ? Math.floor(Number(raw)) : Infinity);
 }
 export function readChainState(filePath = getChainStatePath()) {
   const isUnlimited = !Number.isFinite(resolveMaxChainCalls()), empty = { unlimited: isUnlimited, conversations: {}, subagentConversations: {} };
@@ -121,12 +121,13 @@ export function recordToolCall({ toolName = '', payload = {}, turnAnchor = '', f
   return withStateLock(filePath, () => {
     const state = readChainState(filePath);
     if (skipIfSubagent(state, payload, filePath)) return { allowed: true, count: 0 };
-    const prev = state.conversations[convId] || {}, changed = isTurnChanged(prev, userInput, turnAnchor), bare = String(toolName).replace(/^default_api:/i, '');
-    const nextCount = (bare === 'invoke_subagent' || changed) ? 0 : (prev.consecutiveCalls || 0) + 1;
+    const prev = state.conversations[convId] || {}, changed = isTurnChanged(prev, userInput, turnAnchor), bare = String(toolName).replace(/^default_api:/i, '').toLowerCase();
+    const resetOrKeep = bare === 'invoke_subagent' ? 0 : (bare === 'ask_question' ? (prev.consecutiveCalls || 0) : (prev.consecutiveCalls || 0) + 1);
+    const nextCount = changed ? 0 : resetOrKeep;
     state.conversations[convId] = buildConvEntry(prev, { count: nextCount, userInput, turnAnchor });
     writeChainState(state, filePath);
     const maxCalls = resolveMaxChainCalls();
-    if (Number.isFinite(maxCalls) && nextCount > maxCalls && bare !== 'invoke_subagent') return { allowed: false, exitCode: 2, count: nextCount, message: `VIOLATION (Rule 04 / Rule 05): Lead tool-chaining bound reached (${maxCalls} consecutive calls).` };
+    if (Number.isFinite(maxCalls) && nextCount > maxCalls && bare !== 'invoke_subagent' && bare !== 'ask_question') return { allowed: false, exitCode: 2, count: nextCount, message: `VIOLATION (Rule 04 / Rule 05): Lead tool-chaining bound reached (${maxCalls} consecutive calls).` };
     return { allowed: true, count: nextCount };
   });
 }

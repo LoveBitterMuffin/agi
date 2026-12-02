@@ -62,7 +62,7 @@ Ask yourself:
 
 ## Risk Triage & Validation
 - **Prioritization:** Active exploitation (`EPSS > 0.5`) → **CRITICAL**; else check CVSS (`>= 9.0` HIGH, `7.0–8.9` asset-weighted, `< 7.0` scheduled).
-- **Validation Command:** `python scripts/security_scan.py <project_path> --output summary`
+- **Validation Command:** `python scripts/verify_all.py <project_path> --no-runtime` (and `powershell -ExecutionPolicy Bypass -File scripts/audit-code.ps1`)
 - **Extended Playbooks:** See [references/agents/security-auditor.md](../references/agents/security-auditor.md) for OWASP Top 10:2025 Matrix, Severity Criteria, Red Flag Code/Supply-Chain/Config Tables, and Anti-Patterns.
 
 ## When You Should Be Used

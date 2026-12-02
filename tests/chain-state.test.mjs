@@ -78,10 +78,22 @@ test('AC-01: subagent IDs never leak into conversations list', () => {
   assert.equal(state.conversations['worker-99'], undefined);
 });
 
-test('lead thread chaining limit and reset work as intended', () => {
+test('lead thread defaults to unlimited when unset and enforces explicit chaining limit', () => {
   const origEnv = process.env.ANTIGRAVITY_MAX_CHAIN_CALLS;
   delete process.env.ANTIGRAVITY_MAX_CHAIN_CALLS;
   try {
+    const unlimFile = makeTempStatePath();
+    for (let i = 1; i <= 12; i++) {
+      const res = recordToolCall({
+        toolName: 'run_command',
+        payload: { conversationId: 'lead-unlim', lastUserInput: 'cmd' },
+        filePath: unlimFile
+      });
+      assert.equal(res.allowed, true);
+      assert.equal(res.count, i);
+    }
+
+    process.env.ANTIGRAVITY_MAX_CHAIN_CALLS = '5';
     const filePath = makeTempStatePath();
     for (let i = 1; i <= 5; i++) {
       const res = recordToolCall({
@@ -101,5 +113,25 @@ test('lead thread chaining limit and reset work as intended', () => {
     assert.equal(denied.count, 6);
   } finally {
     if (origEnv !== undefined) process.env.ANTIGRAVITY_MAX_CHAIN_CALLS = origEnv;
+    else delete process.env.ANTIGRAVITY_MAX_CHAIN_CALLS;
+  }
+});
+
+test('ask_question does not increment consecutiveCalls or trigger chain bound', () => {
+  const origEnv = process.env.ANTIGRAVITY_MAX_CHAIN_CALLS;
+  process.env.ANTIGRAVITY_MAX_CHAIN_CALLS = '2';
+  try {
+    const filePath = makeTempStatePath();
+    assert.equal(recordToolCall({ toolName: 'read_file', payload: { conversationId: 'lead-ask', lastUserInput: 'go' }, filePath }).count, 1);
+    const ask1 = recordToolCall({ toolName: 'ask_question', payload: { conversationId: 'lead-ask', lastUserInput: 'go' }, filePath });
+    assert.equal(ask1.allowed, true);
+    assert.equal(ask1.count, 1);
+    assert.equal(recordToolCall({ toolName: 'read_file', payload: { conversationId: 'lead-ask', lastUserInput: 'go' }, filePath }).count, 2);
+    const ask2 = recordToolCall({ toolName: 'ask_question', payload: { conversationId: 'lead-ask', lastUserInput: 'go' }, filePath });
+    assert.equal(ask2.allowed, true);
+    assert.equal(ask2.count, 2);
+  } finally {
+    if (origEnv !== undefined) process.env.ANTIGRAVITY_MAX_CHAIN_CALLS = origEnv;
+    else delete process.env.ANTIGRAVITY_MAX_CHAIN_CALLS;
   }
 });

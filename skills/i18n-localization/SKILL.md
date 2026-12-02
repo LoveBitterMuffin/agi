@@ -2,7 +2,7 @@
 name: i18n-localization
 description: Internationalization and localization patterns. Detecting hardcoded strings, managing translations, locale files, RTL support.
 when_to_use: "When internationalizing an app, managing translations, detecting hardcoded strings, or adding RTL support."
-allowed-tools: Read, Glob, Grep
+allowed-tools: read_file, run_command
 version: 1.0.0
 ---
 
@@ -153,4 +153,4 @@ Before shipping:
 
 | Script | Purpose | Command |
 |--------|---------|---------|
-| `scripts/i18n_checker.py` | Detect hardcoded strings & missing translations | `python scripts/i18n_checker.py <project_path>` |
+| `scripts/verify_all.py` | i18n & platform quality verification | `python scripts/verify_all.py <project_path> --no-runtime` |

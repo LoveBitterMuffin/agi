@@ -1,7 +1,8 @@
 # run-pingpong.ps1 - Autonomous Reviewer-Fixer Pair Programming Ping-Pong Loop
 param(
     [int]$MaxCycles = 2,
-    [switch]$VerifyOnly
+    [switch]$VerifyOnly,
+    [string]$RootDir = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -20,7 +21,7 @@ Write-Host "==========================================" -ForegroundColor Cyan
 Write-Host "  Reviewer <-> Fixer Ping-Pong Loop       " -ForegroundColor Cyan
 Write-Host "==========================================" -ForegroundColor Cyan
 
-$cwd = (Get-Location).ProviderPath
+$cwd = if ($RootDir -and (Test-Path $RootDir)) { (Get-Item $RootDir).FullName } else { (Get-Location).ProviderPath }
 $prevEap = $ErrorActionPreference
 $ErrorActionPreference = "Continue"
 $gitTop = (git -C $cwd rev-parse --show-toplevel 2>$null)

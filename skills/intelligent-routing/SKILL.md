@@ -3,7 +3,7 @@ name: intelligent-routing
 description: Automatic agent selection and intelligent task routing. Analyzes user requests and automatically selects the best specialist agent(s) without requiring explicit user mentions.
 when_to_use: "Always active. Automatically selects the best specialist agent for each user request without explicit user mentions."
 version: 1.1.0
-allowed-tools: Read, Glob, Grep
+allowed-tools: read_file, run_command
 ---
 
 # Intelligent Agent Routing
@@ -334,4 +334,4 @@ Show selection reasoning:
 
 ---
 
-**Next Steps**: Integrate this skill into the workspace rules (`.agents/rules/request-routing.md`).
+**Next Steps**: Integrated into AUC protocol rules (`rules/AGENTS.md`) and runtime intent router (`hooks/intent-router.mjs`).

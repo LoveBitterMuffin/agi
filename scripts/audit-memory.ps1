@@ -57,6 +57,7 @@ if (Test-Path $indexPath) {
 
 # 4. Check Wiki Chapters and Lossless Line Pointers
 $chapterFiles = @(Get-ChildItem -Path $wikiDir -Filter "*.md" -File -ErrorAction SilentlyContinue)
+$seenChapterIds = @{}
 
 if ($chapterFiles.Count -eq 0) {
     Write-Host "[WARN] No wiki chapters found in $wikiDir" -ForegroundColor Yellow
@@ -88,6 +89,12 @@ if ($chapterFiles.Count -eq 0) {
 
             if ($frontmatter -match '(?m)^chapter_id:\s*([A-Za-z0-9_-]+)') {
                 $chId = $matches[1]
+                if ($seenChapterIds.ContainsKey($chId)) {
+                    Write-Host "[FAIL] Duplicate chapter_id '$chId' in $chapterName (already used by $($seenChapterIds[$chId]))!" -ForegroundColor Red
+                    $failures++
+                } else {
+                    $seenChapterIds[$chId] = $chapterName
+                }
                 if ($chId -notmatch '^CH-[0-9]{3}$') {
                     Write-Host "[WARN] $chapterName has non-standard chapter_id '$chId' (expected CH-NNN)" -ForegroundColor Yellow
                     $warnings++
@@ -124,6 +131,21 @@ if ($chapterFiles.Count -eq 0) {
                     Write-Host "[PASS] Valid lossless pointer: $targetRaw (lines $startL-$endL / total $rawLinesCount)" -ForegroundColor Green
                 }
             }
+        }
+    }
+}
+
+# 4b. Check Raw Vault ID Prefix Uniqueness (RAW-[SPEC-]YYYY-NNN)
+$vaultFiles = @(Get-ChildItem -Path $vaultDir -Filter "*.md" -File -ErrorAction SilentlyContinue)
+$seenRawPrefixes = @{}
+foreach ($vf in $vaultFiles) {
+    if ($vf.Name -match '^(RAW-(?:SPEC-)?[0-9]{4}-[0-9]{3})(?:_|\.|$)') {
+        $rawPrefix = $matches[1]
+        if ($seenRawPrefixes.ContainsKey($rawPrefix)) {
+            Write-Host "[FAIL] Duplicate raw vault prefix '$rawPrefix' in $($vf.Name) (already used by $($seenRawPrefixes[$rawPrefix]))!" -ForegroundColor Red
+            $failures++
+        } else {
+            $seenRawPrefixes[$rawPrefix] = $vf.Name
         }
     }
 }

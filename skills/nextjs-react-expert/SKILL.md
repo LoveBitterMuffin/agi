@@ -2,7 +2,7 @@
 name: nextjs-react-expert
 description: React and Next.js performance optimization from Vercel Engineering. Use when building React components, optimizing performance, eliminating waterfalls, reducing bundle size, reviewing code for performance issues, or implementing server/client-side optimizations.
 when_to_use: "When building React components, optimizing Next.js performance, eliminating waterfalls, or reducing bundle size. For React/Next.js web projects."
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash
+allowed-tools: read_file, write_file, edit_file, run_command
 version: 1.0.0
 ---
 
@@ -219,9 +219,10 @@ Before shipping to production:
 
 ## 🔍 Validation Script
 
-| Script                                 | Purpose                     | Command                                                      |
-| -------------------------------------- | --------------------------- | ------------------------------------------------------------ |
-| `scripts/react_performance_checker.py` | Automated performance audit | `python scripts/react_performance_checker.py <project_path>` |
+| Script                     | Purpose                     | Command                                                |
+| -------------------------- | --------------------------- | ------------------------------------------------------ |
+| `scripts/verify_all.py`    | Automated performance suite | `python scripts/verify_all.py <project_path> --no-runtime` |
+| `scripts/audit-code.ps1`   | Micro-modularity & anti-slop | `powershell -ExecutionPolicy Bypass -File scripts/audit-code.ps1` |
 
 ---
 

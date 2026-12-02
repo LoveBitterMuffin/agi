@@ -1,7 +1,7 @@
 ---
 name: vr-ar
 description: VR/AR development principles. Comfort, interaction, performance requirements.
-allowed-tools: Read, Write, Edit, Glob, Grep
+allowed-tools: read_file, write_file, edit_file, run_command
 ---
 
 # VR/AR Development

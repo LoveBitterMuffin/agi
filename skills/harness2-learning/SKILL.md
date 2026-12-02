@@ -2,7 +2,7 @@
 name: harness2-learning
 description: Google Research Harness² Propose-Probe-Compose methodology for recursive error-driven learning and scaffolding evolution into 099_learnings.md.
 when_to_use: "Activated immediately upon test failure, compiler error, runtime exception, or reviewer rejection during subagent execution."
-allowed-tools: Read, Write, Edit, Grep
+allowed-tools: read_file, write_file, edit_file, run_command
 version: 1.0.0
 priority: CRITICAL
 ---

@@ -11,7 +11,7 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const CARD = '### 🔄 Quad-Loop Execution Telemetry\n- **[Loop 1 Human Gate]:** ok\n- **[Loop 2 Selection & Restraint]:** ok\n- **[Loop 3 Swarm Execution]:** ok\n- **[Loop 4 Learning & Memory]:** ok';
 
 function makeEnv(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agi-quad-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'auc-quad-'));
   if (t?.after) t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const statePath = path.join(dir, 'chain.json');
   const incidentsPath = path.join(dir, 'incidents.json');
@@ -43,7 +43,7 @@ function runHook(relPath, payload, env, args = []) {
   });
 }
 
-test('AC-01: SessionStart emits official injectSteps contract for AGI v1.5.0', (t) => {
+test('AC-01: SessionStart emits official injectSteps contract for AUC v1.6.1', (t) => {
   const env = makeEnv(t);
   const out = execFileSync(process.execPath, [path.join(ROOT, 'hooks', 'session-start.mjs')], {
     env: { ...process.env, ANTIGRAVITY_CHAIN_STATE_PATH: env.statePath, ANTIGRAVITY_WORKSPACE: env.dir },
@@ -51,7 +51,7 @@ test('AC-01: SessionStart emits official injectSteps contract for AGI v1.5.0', (
   });
   const parsed = JSON.parse(out);
   const msg = parsed?.injectSteps?.[0]?.systemMessage?.systemMessage || '';
-  assert.match(msg, /v1\.[56]\.0 active/);
+  assert.match(msg, /v1\.[56]\.\d+ active/);
   assert.match(msg, /Quad-Loop Execution Telemetry/);
 });
 

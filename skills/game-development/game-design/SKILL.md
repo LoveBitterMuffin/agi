@@ -1,7 +1,7 @@
 ---
 name: game-design
 description: Game design principles. GDD structure, balancing, player psychology, progression.
-allowed-tools: Read, Glob, Grep
+allowed-tools: read_file, run_command
 ---
 
 # Game Design Principles

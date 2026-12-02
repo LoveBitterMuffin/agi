@@ -2,7 +2,7 @@
 name: ponytail
 description: Official DietrichGebert/ponytail protocol, Full Senior level engineering restraint, 7-rung ladder, YAGNI, and anti-bloat code review.
 when_to_use: "Always active during code generation, architectural scoping, library evaluation, and code review."
-allowed-tools: Read, Write, Edit, Grep
+allowed-tools: read_file, write_file, edit_file, run_command
 version: 1.0.0
 priority: CRITICAL
 ---

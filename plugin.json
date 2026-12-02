@@ -1,17 +1,17 @@
 {
   "name": "antigravity-unified-core",
   "displayName": "AUC - Antigravity Unified Core",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Antigravity Unified Core (AUC): Carpati 2-Layer Memory, Dynamic Inquiry Gates, Ponytail 7-Rung Restraint, Harness² CI/CD, and 24 SDLC Specialists.",
   "logo": "assets/logo.svg",
   "author": {
     "name": "LoveBitterMuffin",
     "url": "https://github.com/LoveBitterMuffin"
   },
-  "homepage": "https://github.com/LoveBitterMuffin/agi",
+  "homepage": "https://github.com/LoveBitterMuffin/antigravity-unified-core",
   "repository": {
     "type": "git",
-    "url": "https://github.com/LoveBitterMuffin/agi.git"
+    "url": "https://github.com/LoveBitterMuffin/antigravity-unified-core.git"
   },
   "suggestedPrompts": [
     "/design Design a high-conversion modern SaaS pricing page with tier toggles and dark mode",

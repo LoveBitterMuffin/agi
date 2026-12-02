@@ -11,8 +11,22 @@ from pathlib import Path
 from math import log
 from collections import defaultdict
 
+def _resolve_data_dir() -> Path:
+    """Resolve the UI/UX dataset directory from plugin root or synced workspace."""
+    engine_dir = Path(__file__).resolve().parent
+    plugin_root = engine_dir.parents[1]
+    for candidate in (
+        plugin_root / "data",
+        plugin_root / ".agents" / "data",
+        engine_dir.parent / "data",
+    ):
+        if candidate.is_dir():
+            return candidate
+    return plugin_root / "data"
+
+
 # ============ CONFIGURATION ============
-DATA_DIR = Path(__file__).parent.parent / "data"
+DATA_DIR = _resolve_data_dir()
 MAX_RESULTS = 3
 
 # RTL compatibility levels carried by styles.csv and products.csv.

@@ -1,7 +1,7 @@
 ---
 name: game-audio
 description: Game audio principles. Sound design, music integration, adaptive audio systems.
-allowed-tools: Read, Glob, Grep
+allowed-tools: read_file, run_command
 ---
 
 # Game Audio Principles

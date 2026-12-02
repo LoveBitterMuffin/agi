@@ -1,7 +1,7 @@
 ---
 name: multiplayer
 description: Multiplayer game development principles. Architecture, networking, synchronization.
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash
+allowed-tools: read_file, write_file, edit_file, run_command
 ---
 
 # Multiplayer Game Development

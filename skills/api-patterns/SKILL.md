@@ -2,7 +2,7 @@
 name: api-patterns
 description: API design principles and decision-making. REST vs GraphQL vs tRPC selection, response formats, versioning, pagination.
 when_to_use: "When designing REST/GraphQL/tRPC APIs, defining response formats, versioning, pagination, or API authentication. NOT for UI/frontend work."
-allowed-tools: Read, Write, Edit, Glob, Grep
+allowed-tools: read_file, write_file, edit_file, run_command
 version: 1.0.0
 ---
 
@@ -79,5 +79,6 @@ Before designing an API:
 
 | Script | Purpose | Command |
 |--------|---------|---------|
-| `scripts/api_validator.py` | API endpoint validation | `python scripts/api_validator.py <project_path>` |
+| `scripts/checklist.py` | Core API & project validation | `python scripts/checklist.py <project_path> --skip-runtime` |
+| `scripts/verify_all.py` | Full API & security suite | `python scripts/verify_all.py <project_path> --no-runtime` |
 

@@ -2,7 +2,7 @@
 name: plan-writing
 description: Structured task planning with clear breakdowns, dependencies, and verification criteria. Use when implementing features, refactoring, or any multi-step work.
 when_to_use: "When creating structured task plans, breaking down features into tasks, or defining verification criteria. Use with /plan workflow."
-allowed-tools: Read, Glob, Grep
+allowed-tools: read_file, run_command
 version: 1.0.0
 ---
 
@@ -89,11 +89,11 @@ This skill provides a framework for breaking down work into clear, actionable ta
 
 | Project Type | Relevant Scripts |
 |--------------|------------------|
-| Frontend/React | `ux_audit.py`, `accessibility_checker.py` |
-| Backend/API | `api_validator.py`, `security_scan.py` |
-| Mobile | `mobile_audit.py` |
-| Database | `schema_validator.py` |
-| Full-stack | Mix of above based on what you touched |
+| Frontend/React | `node scripts/audit-ui.mjs`, `python scripts/ui-search.py "<query>" --design-system`, `python scripts/checklist.py .` |
+| Backend/API | `python scripts/verify_all.py . --no-runtime`, `powershell -ExecutionPolicy Bypass -File scripts/audit-code.ps1` |
+| Mobile | `python scripts/verify_all.py . --no-runtime` |
+| Database | `python scripts/checklist.py . --skip-runtime` |
+| Full-stack | `powershell -ExecutionPolicy Bypass -File harness/run-harness.ps1` or `python scripts/verify_all.py .` |
 
 **Wrong:** Adding all scripts to every plan
 **Right:** Only scripts relevant to THIS task

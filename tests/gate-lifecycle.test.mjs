@@ -140,4 +140,86 @@ test('evaluateMemoryAndLifecycleGate handles Gate 0, Gate 1 SPEC, and subagent i
 
   const ideTypo = evaluateMemoryAndLifecycleGate('replace_file_content', { toolCall: { args: { filePath: 'c:/repo/src/sdk.js', target: 'let a = 1;', replacement: 'let a = 2;' } } }, baseCtx);
   assert.equal(ideTypo.allowed, true);
+
+  // Small localized multi-line edit (<= 15 lines, <= 600 chars) is exempt from Gate 1 SPEC
+  const smallMultiTarget = Array.from({ length: 10 }, (_, i) => `const a${i} = ${i};`).join('\n');
+  const smallMultiRep = Array.from({ length: 10 }, (_, i) => `const a${i} = ${i + 1};`).join('\n');
+  const smallEdit = evaluateMemoryAndLifecycleGate('edit_file', {
+    toolCall: { args: { Path: 'c:/repo/src/sdk.js', Target: smallMultiTarget, Replacement: smallMultiRep } }
+  }, scoutCtx);
+  assert.equal(smallEdit.allowed, true);
+
+  // Edit >= 16 lines still requires Gate 1 SPEC approval
+  const largeMultiTarget = Array.from({ length: 16 }, (_, i) => `const b${i} = ${i};`).join('\n');
+  const largeMultiRep = Array.from({ length: 16 }, (_, i) => `const b${i} = ${i + 1};`).join('\n');
+  const largeEdit = evaluateMemoryAndLifecycleGate('edit_file', {
+    toolCall: { args: { Path: 'c:/repo/src/sdk.js', Target: largeMultiTarget, Replacement: largeMultiRep } }
+  }, scoutCtx);
+  assert.equal(largeEdit.allowed, false);
+  assert.ok(largeEdit.reason.includes('Gate 1 Required'));
+
+  // Expanded R-41 slop patterns are blocked
+  const wcagSlop = evaluateMemoryAndLifecycleGate('write_file', {
+    toolCall: { args: { Path: 'c:/repo/src/badge2.js', Content: 'const tag = "WCAG 2.2 AAA PASS";' } }
+  }, approvedCtx);
+  assert.equal(wcagSlop.allowed, false);
+  assert.ok(wcagSlop.reason.includes('Anti-Slop Violation'));
+
+  const apcaLcSlop = evaluateMemoryAndLifecycleGate('edit_file', {
+    toolCall: { args: { Path: 'c:/repo/src/badge2.js', Target: 'const lc = 0;', Replacement: 'const lc = "APCA Lc 94";' } }
+  }, scoutCtx);
+  assert.equal(apcaLcSlop.allowed, false);
+  assert.ok(apcaLcSlop.reason.includes('Anti-Slop Violation'));
+
+  for (const snippet of ['System: Operational', 'AI Core: Ready', 'Status: Online', 'INITIALIZING...']) {
+    const uiSlop = evaluateMemoryAndLifecycleGate('write_file', {
+      toolCall: { args: { Path: 'c:/repo/src/status.tsx', Content: `export const s = "${snippet}";` } }
+    }, approvedCtx);
+    assert.equal(uiSlop.allowed, false, `Expected block for: ${snippet}`);
+    assert.ok(uiSlop.reason.includes('Anti-Slop Violation'));
+  }
+
+  const testAllowed = evaluateMemoryAndLifecycleGate('write_file', {
+    toolCall: { args: { Path: 'c:/repo/tests/status.test.js', Content: 'export const s = "System: Operational";' } }
+  }, approvedCtx);
+  assert.equal(testAllowed.allowed, true);
+});
+
+test('IDE/CLI parity: TargetFile, TargetContent, ReplacementContent, CodeContent work across lifecycle gates', () => {
+  const ctx = {
+    convId: 'c-ide-parity',
+    userInput: 'update ui',
+    workspace: 'c:/repo',
+    convEntry: { memoryRead: true, gate0Passed: true, specApproved: false, gate0Denies: 0, gate1Denies: 0 },
+    transcript: { hasMemoryRead: true, hasAskQuestion: true },
+    isSubagent: false
+  };
+
+  // Localized IDE edit (TargetFile + TargetContent + ReplacementContent) bypasses Gate 1
+  const smallIde = evaluateMemoryAndLifecycleGate('replace_file_content', {
+    toolCall: { args: { TargetFile: 'c:/repo/src/ui.tsx', TargetContent: 'const a = 1;', ReplacementContent: 'const a = 2;' } }
+  }, ctx);
+  assert.equal(smallIde.allowed, true);
+
+  // Large IDE edit (>= 16 lines) requires Gate 1 SPEC approval
+  const largeTarget = Array.from({ length: 16 }, (_, i) => `const x${i} = ${i};`).join('\n');
+  const largeRep = Array.from({ length: 16 }, (_, i) => `const x${i} = ${i + 1};`).join('\n');
+  const largeIde = evaluateMemoryAndLifecycleGate('replace_file_content', {
+    toolCall: { args: { TargetFile: 'c:/repo/src/ui.tsx', TargetContent: largeTarget, ReplacementContent: largeRep } }
+  }, ctx);
+  assert.equal(largeIde.allowed, false);
+  assert.ok(largeIde.reason.includes('Gate 1 Required'));
+
+  // CodeContent enforces 150L and R-41 slop checks, and SPEC checkSpecWrite
+  const approvedCtx = { ...ctx, convEntry: { ...ctx.convEntry, specApproved: true } };
+  const hugeIde = evaluateMemoryAndLifecycleGate('write_to_file', {
+    toolCall: { args: { TargetFile: 'c:/repo/src/huge.ts', CodeContent: '// x\n'.repeat(155) } }
+  }, approvedCtx);
+  assert.equal(hugeIde.allowed, false);
+  assert.ok(hugeIde.reason.includes('Micro-Modularity Law Violation'));
+
+  const specIde = evaluateMemoryAndLifecycleGate('write_to_file', {
+    toolCall: { args: { TargetFile: 'c:/repo/SPEC-2026-099.md', ArtifactMetadata: { RequestFeedback: true }, CodeContent: '# Spec\n| AC-01 | Parity | Test |' } }
+  }, ctx);
+  assert.equal(specIde.allowed, true);
 });

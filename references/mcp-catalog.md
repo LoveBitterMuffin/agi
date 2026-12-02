@@ -39,7 +39,7 @@ This reference document defines the routing, capabilities, and security boundari
 - **Security & Sandboxing:** Local emulator execution only. No untrusted APK sideloading.
 
 ### D. Context7 Documentation MCP (`context7_*`)
-- **Plugin / Provider:** `agi/mcp/context7`
+- **Plugin / Provider:** `auc/mcp/context7`
 - **Key Tools:**
   - `resolve-library-id`: Search for verified library identifiers.
   - `query-docs`: Retrieve current library documentation, type signatures, and migration guides.

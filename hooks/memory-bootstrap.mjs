@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { buildTasteL0Brief } from './taste-ledger.mjs';
 
 const APPROVAL_RE = /\b(?:proceed|approved?|confirm|yes|go ahead|ok|да|подтверждаю|утверждаю|продолжай)\b/i;
 export const NEGATION_RE = /(?:(?<!\p{L})|\b)(?:(?<!больше\s+)не(?!\s+беспокой)|нет|отмена|стоп|отклонить|отклонено|отказываюсь|don'?t|not|wait|stop|reject|cancel|disagree)(?:(?!\p{L})|\b)/iu;
@@ -7,9 +8,10 @@ const WRITE_TOOLS = new Set(['write_file', 'create_file', 'write_to_file', 'edit
 const READ_TOOLS = new Set(['read_file', 'view_file']);
 
 const SPRINT_TMPL = ['# Active Sprint Log', '', '## Current Sprint', '- **Status:** Active', '- **Goal:** Project Development & Architecture Alignment', '- **Active Tasks:**', '  - [x] Initial Scaffolding & Verification', '  - [ ] Memory-Guided Feature Development', '', '## Recent Decisions', '- Adopted Antigravity Two-Layer Memory & Docs-as-Code pipeline.', '- Established strict micro-modularity and Gate 0 user alignment.'].join('\n');
-const INDEX_TMPL = ['# AntiGravity Memory Index', '', '| ID | Chapter | Status | Version |', '| :--- | :--- | :--- | :--- |', '| CH-000 | [000_overview.md](wiki/chapters/000_overview.md) - High-level system overview | active | 1.0.0 |', '| CH-099 | [099_learnings.md](wiki/chapters/099_learnings.md) - Learnings & pitfalls | active | 1.0.0 |'].join('\n');
-const MOC_TMPL = ['# Memory Map of Content (MOC)', '', '- [Memory Index](Index.md)', '- [Active Sprint Log](logs/ActiveSprintLog.md)', '- [000 System Overview](wiki/chapters/000_overview.md)', '- [099 Learnings](wiki/chapters/099_learnings.md)'].join('\n');
+const INDEX_TMPL = ['# AntiGravity Memory Index', '', '| ID | Chapter | Status | Version |', '| :--- | :--- | :--- | :--- |', '| CH-000 | [000_overview.md](wiki/chapters/000_overview.md) - High-level system overview | active | 1.0.0 |', '| CH-098 | [098_taste_canon.md](wiki/chapters/098_taste_canon.md) - RL Taste Canon & Preferences | active | 1.0.0 |', '| CH-099 | [099_learnings.md](wiki/chapters/099_learnings.md) - Learnings & pitfalls | active | 1.0.0 |'].join('\n');
+const MOC_TMPL = ['# Memory Map of Content (MOC)', '', '- [Memory Index](Index.md)', '- [Active Sprint Log](logs/ActiveSprintLog.md)', '- [000 System Overview](wiki/chapters/000_overview.md)', '- [098 Taste Canon](wiki/chapters/098_taste_canon.md)', '- [099 Learnings](wiki/chapters/099_learnings.md)'].join('\n');
 const OVERVIEW_TMPL = ['---', 'chapter_id: CH-000', 'version: 1.0.0', 'status: active', '---', '# 000: System Overview', '', '## System Identity & Core Contracts', 'Primary workspace architecture, runtime invariants, and tech stack boundaries.'].join('\n');
+const TASTE_TMPL = ['---', 'chapter_id: CH-098', 'version: 1.0.0', 'status: active', '---', '# 098: RL Taste Canon & Preferences', '', '## Taste Preference Signals', 'Recorded style, proportion, color, and prose signals from user feedback.'].join('\n');
 const LEARNINGS_TMPL = ['---', 'chapter_id: CH-099', 'version: 1.0.0', 'status: active', '---', '# 099: System Learnings & Known Pitfalls', '', '## Architectural Invariants', '1. Do not accumulate tool calls in main thread; delegate >=2 file tasks to subagents.', '2. Always execute Gate 0 ask_question before drafting specifications or coding.', '', '## 4. Template for Logging New Learnings', '```markdown', '### [LRN-YYYY-NNN] <Short Descriptive Title>', '- **Date / Trigger:** YYYY-MM-DD / <Command, Test, or Spec Context>', '- **Root Cause:** <Technical mechanism of the failure with file/line refs>', '- **Anti-Pattern:** <What failed and must be avoided>', '- **Deterministic Invariant:** <Concrete, verifiable rule preventing recurrence>', '```'].join('\n');
 
 function writeIfMissing(filePath, content, created) {
@@ -33,6 +35,7 @@ export function ensureCarpatiMemory(workspace) {
   writeIfMissing(path.join(mem, 'MOC.md'), MOC_TMPL, created);
   writeIfMissing(path.join(mem, 'Index.md'), INDEX_TMPL, created);
   writeIfMissing(path.join(mem, 'wiki', 'chapters', '000_overview.md'), OVERVIEW_TMPL, created);
+  writeIfMissing(path.join(mem, 'wiki', 'chapters', '098_taste_canon.md'), TASTE_TMPL, created);
   writeIfMissing(path.join(mem, 'wiki', 'chapters', '099_learnings.md'), LEARNINGS_TMPL, created);
   return { initialized: created.length > 0, created, memoryDir: mem };
 }
@@ -44,13 +47,15 @@ function readLines(filePath) {
 export function buildL0Brief(workspace) {
   const mem = path.join(workspace, 'memory');
   if (!fs.existsSync(mem)) return '';
-  const sprint = readLines(path.join(mem, 'logs', 'ActiveSprintLog.md')).slice(0, 12);
-  const index = readLines(path.join(mem, 'Index.md')).filter((l) => l.includes('wiki/chapters/')).slice(0, 8);
-  const learn = readLines(path.join(mem, 'wiki', 'chapters', '099_learnings.md')).filter((l) => /^(\d+\.\s+|###\s+\[?LRN-|-\s+\*\*Deterministic Invariant)/.test(l.trim())).slice(0, 8);
+  const sprint = readLines(path.join(mem, 'logs', 'ActiveSprintLog.md')).slice(0, 8);
+  const index = readLines(path.join(mem, 'Index.md')).filter((l) => l.includes('wiki/chapters/')).slice(0, 6);
+  const learn = readLines(path.join(mem, 'wiki', 'chapters', '099_learnings.md')).filter((l) => /^(\d+\.\s+|###\s+\[?LRN-|-\s+\*\*Deterministic Invariant)/.test(l.trim())).slice(0, 6);
+  const taste = buildTasteL0Brief({ workspace, maxLines: 8 });
   const out = ['# L0 Carpati Memory Brief'];
   if (sprint.length) out.push('## ActiveSprintLog', ...sprint);
   if (index.length) out.push('## Chapters', ...index);
   if (learn.length) out.push('## Key Invariants & Learnings', ...learn);
+  if (taste) out.push(...taste.split('\n'));
   return out.slice(0, 34).join('\n');
 }
 
@@ -60,13 +65,14 @@ export const isScratchPath = (p) => Boolean(p && /(?:^|\/)(?:scratch|brain)(?:\/
 export const isMemoryScriptCmd = (c) => Boolean(c && typeof c === 'string' && /(?:get-memory-brief|audit-memory|record-learning|sync-spec|wiki-brief)/i.test(c));
 
 export function scanTranscriptLifecycle(rows, helpers) {
-  let hasMemoryRead = false, hasAskQuestion = false, sawSpec = false, hasSpecApproval = false;
+  let hasMemoryRead = false, hasAskQuestion = false, sawSpec = false, hasSpecApproval = false, hasMemoryAudited = false;
   for (const { step } of rows) {
     for (const tc of helpers.stepCalls(step)) {
       const name = helpers.callName(tc), args = helpers.callArgs(tc) || {};
-      const raw = args.Path ?? args.TargetFile ?? args.path ?? args.filePath ?? args.file_path ?? args.targetFile ?? args.file ?? args.File ?? '';
+      const raw = args.Path ?? args.TargetFile ?? args.path ?? args.filePath ?? args.file_path ?? args.targetFile ?? args.target_file ?? args.file ?? args.File ?? '';
       const target = cleanPath(raw).toLowerCase(), cmd = String(args.CommandLine ?? args.commandLine ?? args.command ?? '').trim();
       if ((READ_TOOLS.has(name) && isMemoryPath(target)) || (name === 'run_command' && /get-memory-brief/i.test(cmd))) hasMemoryRead = true;
+      if (name === 'run_command' && /audit-memory(?:\.ps1)?/i.test(cmd)) hasMemoryAudited = true;
       if (name === 'ask_question') hasAskQuestion = true;
       if (WRITE_TOOLS.has(name) && /(?:^|\/)spec-[^/]+\.md$/i.test(target)) sawSpec = true;
     }
@@ -75,7 +81,7 @@ export function scanTranscriptLifecycle(rows, helpers) {
       if (!NEGATION_RE.test(text) && APPROVAL_RE.test(text)) hasSpecApproval = true;
     }
   }
-  return { hasMemoryRead, hasAskQuestion, hasSpecApproval };
+  return { hasMemoryRead, hasAskQuestion, hasSpecApproval, hasMemoryAudited };
 }
 
 export function resolveBrainTranscriptPath(convId, appDataDir = '') {
@@ -83,11 +89,21 @@ export function resolveBrainTranscriptPath(convId, appDataDir = '') {
   return path.join(base, convId, '.system_generated', 'logs', 'transcript.jsonl');
 }
 
+export function resolveTranscriptPath(payload = {}) {
+  const given = payload?.transcriptPath ?? payload?.transcript_path;
+  if (typeof given === 'string' && given.trim() && fs.existsSync(given.trim())) return given.trim();
+  const convId = String(payload?.conversationId ?? payload?.conversation_id ?? '').trim();
+  if (convId && convId !== 'default') {
+    const brainPath = resolveBrainTranscriptPath(convId, payload?.appDataDir || '');
+    if (fs.existsSync(brainPath)) return brainPath;
+  }
+  return '';
+}
+
 export function detectSubagentFromTranscript(convId, payload = {}) {
   if (!convId || convId === 'default') return false;
-  const given = payload?.transcript_path || payload?.transcriptPath;
-  const tPath = (given && fs.existsSync(given)) ? given : resolveBrainTranscriptPath(convId, payload?.appDataDir || '');
-  if (!fs.existsSync(tPath)) return false;
+  const tPath = resolveTranscriptPath({ ...payload, conversationId: convId });
+  if (!tPath || !fs.existsSync(tPath)) return false;
   try {
     const fd = fs.openSync(tPath, 'r'), buf = Buffer.alloc(65536), n = fs.readSync(fd, buf, 0, 65536, 0);
     fs.closeSync(fd);

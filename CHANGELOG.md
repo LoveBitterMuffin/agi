@@ -1,9 +1,38 @@
 # Changelog
 
-All notable changes to the **AGI** (`antigravity-unified-core`) plugin will be documented in this file.
+All notable changes to the **AUC** (`antigravity-unified-core`) plugin will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.6.1] - 2026-12-03
+
+### Added
+- **SPEC-2026-003 (Runtime UI & Locale Audit Wiring)**: Updated `scripts/audit-code.ps1` (`status --porcelain -uall` and non-Git UI/RU-locale directory scan), wired `auditUiContent` into `hooks/harness-post-tool.mjs` with incident logging and `injectSteps` feedback, added `--print` CLI to `scripts/dom-audit-snippet.mjs`, and expanded `tests/audit-ui.test.mjs`.
+
+### Changed
+- **Runtime Parity, Rules Budget & Hook Workspace Isolation (`SPEC-2026-001`)**: Compressed `rules/*.md` and `skills/*/SKILL.md` for context-window budget efficiency, hardened hook workspace isolation (`hooks/fs-atomic.mjs`, `hooks/session-start.mjs`, `hooks/gate-lifecycle.mjs`, `hooks/memory-bootstrap.mjs`, `hooks/quad-loop-guard.mjs`), and unified IDE/CLI runtime parity (`scripts/sync-workspace-core.mjs`, `scripts/component_registry.py`, `scripts/validate_kit.py`).
+- **Repository & Data Cleanup**: Removed duplicated `scripts/data/**` and obsolete `scripts/hook-*.ps1` wrappers; updated `.gitignore` for `.pytest_cache/`, `harness_incidents.json`, `.DS_Store`, and `Thumbs.db`.
+
+## [1.6.0] - 2026-12-01
+
+### Added
+- **SPEC-2026-002 (Design Systems & Enterprise UI Canon)**: Distilled 9-layer Design System & Enterprise UI disciplines into `memory/wiki/chapters/019_domain_design_systems_enterprise.md` (`CH-019` v1.0.0) and `018_domain_web_design_disciplines.md` (`CH-018` v1.0.0), enriched `data/taste-canon.json` (`1.1.0`) with `DS-01`..`DS-04`.
+- **Taste, RL Preference Loop & Epistemic Protocol**: Registered `CH-098` (`098_taste_canon.md`), `rules/06-taste-epistemic-protocol.md`, `taste-rl-loop`, and `academic-fact-verify`.
+
+### Changed
+- **AUC Rebrand (`antigravity-unified-core`)**: Rebranded plugin to **AUC — Antigravity Unified Core** with vector logo `assets/logo.svg` and bumped `plugin.json` to `1.6.0`.
+- **Memory & Schema Alignment (`SPEC-2026-001` AC-06)**: Indexed `06-taste-epistemic-protocol.md` in `rules/AGENTS.md`, resolved `CH-018`/`RAW-2026-001` ID collisions (`CH-019`, `RAW-2026-010_design_colorimetry_math.md`), aligned `schemas/manifest*.schema.json` to strict SemVer, and synced release documentation to `1.6.0`.
+
+### Fixed
+- **AC-01**: Subagent auto-detection from transcript tail; isolated subagents from Lead sessions.
+- **AC-02**: Migrated PreInvocation telemetry to official `systemMessage` contract and deduplicated per turn.
+- **AC-03**: Quoted argument stripping (`"\"...\""`) and negation validation in SPEC approval.
+- **AC-04**: Removed `audit-restraint.mjs` from synchronous `PostToolUse` pipeline in `hooks.json`; aligned `taste-rl-loop` CLI examples (`-Polarity 0` / `--polarity 0`).
+- **AC-05**: Prevented unsafe workspace memory brief injection; allowed read-only research subagents before Gate 0; added `read_file`/`view_file` to `PreToolUse` chain counting.
+- **AC-06**: Extended `scripts/audit-code.ps1` to flag R-41 synthetic telemetry stamps in non-test source files and added unique `chapter_id` / `RAW-YYYY-NNN` prefix validation to `scripts/audit-memory.ps1`.
+
+---
 
 ## [1.5.0] - 2026-11-10
 

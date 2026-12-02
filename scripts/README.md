@@ -1,95 +1,84 @@
-# AG Kit Runtime Scripts
+# AUC Runtime Scripts
 
-## Entry points
+## Python Entry Points
+
+Use `python -B` when running or testing scripts to avoid leaving `__pycache__` artifacts in the plugin checkout.
 
 ### `validate_kit.py`
 
-Self-validates the `.agents/` package. It checks JSON, strict SemVer frontmatter, workflow/agent/skill references, manifest and lock synchronization, generated dependency docs, memory contracts, local Markdown links, Python syntax, referenced script paths, and documented inventory counts.
+Self-validates the AUC plugin package: JSON contracts (`plugin.json`, `hooks.json`), strict SemVer frontmatter, agent/skill/script references, local Markdown links, memory index and topic contracts, Python AST syntax, and PowerShell BOM/ASCII hygiene.
 
 ```bash
-python .agents/scripts/validate_kit.py
-python .agents/scripts/validate_kit.py --json
+python -B scripts/validate_kit.py
+python -B scripts/validate_kit.py --json
 ```
 
+### `component_registry.py`
+
+Inspects `plugin.json`, `hooks.json`, `agents/*.md`, `skills/*/SKILL.md`, and `rules/*.md` to build deterministic registry metadata.
+
+```bash
+python -B scripts/component_registry.py
+python -B scripts/component_registry.py --json
+```
 
 ### `generate_manifest.py`
 
-Builds deterministic `manifest.json` and `manifest.lock.json` files from component frontmatter. Use `--check` in CI to fail on registry drift.
+Builds or verifies deterministic `manifest.json` and `manifest.lock.json` registry artifacts from AUC component metadata. `--check` verifies in-memory construction (and checks generated files for drift when present; pass `--require-files` to enforce presence).
 
 ```bash
-python .agents/scripts/generate_manifest.py
-python .agents/scripts/generate_manifest.py --check
+python -B scripts/generate_manifest.py --check
+python -B scripts/generate_manifest.py <target-dir>
 ```
 
 ### `dependency_graph.py`
 
-Builds `DEPENDENCY_GRAPH.md` from workflow and agent dependencies. Use `--check` to verify that the generated graph is current.
+Builds or verifies `DEPENDENCY_GRAPH.md` from agent and skill dependencies (`--check` verifies in-memory generation and checks `DEPENDENCY_GRAPH.md` when present).
 
 ```bash
-python .agents/scripts/dependency_graph.py
-python .agents/scripts/dependency_graph.py --check
+python -B scripts/dependency_graph.py --check
+python -B scripts/dependency_graph.py <target-dir>
 ```
 
-### `checklist.py`
+### `ui-search.py` & `scripts/engine/`
 
-Runs the fast project validation path. URL checks are automatically skipped when `--url` is not supplied.
+BM25 search and design-system generator backed by the root `data/` dataset (`scripts/engine/core.py` resolves `<plugin_root>/data` first, falling back to `.agents/data`).
 
 ```bash
-python .agents/scripts/checklist.py .
-python .agents/scripts/checklist.py . --url http://localhost:3000
-python .agents/scripts/checklist.py . --report .agents/reports/checklist.json
+python -B scripts/ui-search.py "SaaS dashboard" --max-results 1
 ```
 
-### `verify_all.py`
+### `checklist.py` & `verify_all.py`
 
-Runs the broad release suite. `--no-runtime` excludes Lighthouse and Playwright; `--no-e2e` excludes Playwright only.
+Runs project validation checklists and verification suites (using `validation_runner.py`). URL checks are skipped when `--url` is omitted.
 
 ```bash
-python .agents/scripts/verify_all.py . --no-runtime
-python .agents/scripts/verify_all.py . --url http://localhost:3000 --report verification.json
+python -B scripts/checklist.py .
+python -B scripts/verify_all.py . --no-runtime
 ```
 
-### `session_manager.py`
+### `session_manager.py` & `auto_preview.py`
 
-Prints project type, package metadata, feature hints, and file counts.
+Inspects project stack/file statistics (`session_manager.py status .`) and manages local preview servers (`auto_preview.py start|status|stop`).
 
-```bash
-python .agents/scripts/session_manager.py status .
-```
+## PowerShell & Node Automation
 
-### `auto_preview.py`
+Lifecycle hooks live in `hooks/*.mjs` and are wired via `hooks.json` (legacy `hook-pre-tool.ps1` and `hook-stop.ps1` have been removed). Active helpers in `scripts/` include:
 
-Starts, stops, or inspects a detected local preview server.
+- **Memory & Spec:** `get-memory-brief.ps1`, `audit-memory.ps1`, `ingest.ps1`, `init-spec.ps1`, `sync-spec.ps1`, `release-audit.ps1`, `record-learning.ps1`, `sync-obsidian.ps1`, `self-heal.ps1`
+- **Audits & Taste:** `audit-code.ps1`, `audit-restraint.ps1`, `audit-features.ps1`, `audit-ui.mjs`, `dom-audit-snippet.mjs`, `verify-ui.mjs`, `record-taste.ps1`, `record-taste.mjs`
+- **Swarm & Workspace:** `assemble-swarm.ps1`, `dispatch-parallel.ps1`, `dispatch-relay.ps1`, `load-subagents.ps1`, `manage-worktree.ps1`, `run-pingpong.ps1`, `run-shielded.ps1`, `sync-workspace-core.mjs`, `teleport-router.ps1`, `triage-task.ps1`, `estimate-complexity.ps1`, `generate-prompt.ps1`, `generate-repo-map.ps1`
 
-```bash
-python .agents/scripts/auto_preview.py start 3000
-python .agents/scripts/auto_preview.py status
-python .agents/scripts/auto_preview.py stop
-```
-
-## Runtime prerequisites
-
-Most scripts use only the Python standard library. Optional checks require the corresponding project tools:
-
-- Lighthouse: `npm install -g lighthouse`
-- Playwright: `pip install playwright && playwright install chromium`
-- Node lint/test commands: project package manager and configured scripts
-- Python lint/test commands: project-configured tools such as Ruff, MyPy, or pytest
-
-Missing URL-based tools produce a failed runtime check rather than a false pass. Missing non-applicable build outputs are reported as skipped/pass with an explanatory message.
-
-## Exit-code contract
+## Exit-Code Contract
 
 - `0`: check passed or was not applicable
 - `1`: findings met the configured failure threshold
 - `2`: invalid command usage or missing input path
 
-The master runners use subprocess exit codes as the source of truth and can emit a full JSON report with commands, durations, stdout, stderr, and status.
-
-## Regression tests
-
-Toolkit scripts include regression tests for self-validation, component SemVer, manifest/lock integrity, dependency graph synchronization, memory contracts, security scanning, dependency and bundle analysis, and toolkit-root discovery.
+## Regression Tests
 
 ```bash
-python -m unittest discover -s .agents/scripts/tests -v
+python -B -m pytest scripts/tests
+python -B -m pytest scripts/engine/tests
+node --test tests/auc-manifest.test.mjs tests/feature-parity.test.mjs
 ```

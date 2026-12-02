@@ -98,16 +98,37 @@ test('AC-03: harness-post-tool returns {} and extracts errors without throwing',
   assert.equal(res.stdout.trim(), '{}'); // PostToolUse must return {}
 });
 
-test('AC-04: audit-restraint handles PostToolUse stdin, audits only target file, exits 0 with {}', () => {
+test('AC-04: audit-restraint handles PreToolUse stdin for CLI/IDE keys, denies violations, allows valid/invalid JSON, exits 0', () => {
   const env = makeEnv();
   const bigFile = path.join(env.dir, 'oversized.mjs');
-  fs.writeFileSync(bigFile, 'export const x = 1;\n'.repeat(160), 'utf8');
-  const res = runHook('hooks/audit-restraint.mjs', {
+  const denyCli = runHook('hooks/audit-restraint.mjs', {
     conversationId: 'conv-audit',
-    toolCall: { name: 'write_file', args: { Path: bigFile } }
+    toolCall: { name: 'write_file', args: { Path: bigFile, Content: 'export const x = 1;\n'.repeat(160) } }
   }, env);
-  assert.equal(res.status, 0);
-  assert.equal(res.stdout.trim(), '{}');
-  assert.match(res.stderr, /Ponytail advisory/);
+  assert.equal(denyCli.status, 0);
+  assert.equal(JSON.parse(denyCli.stdout).decision, 'deny');
+  assert.match(JSON.parse(denyCli.stdout).reason, /exceeds 150 lines/);
+
+  const denyIde = runHook('hooks/audit-restraint.mjs', {
+    conversationId: 'conv-audit',
+    toolCall: { name: 'replace_file_content', args: { TargetFile: path.join(env.dir, 'bad.ts'), ReplacementContent: 'export const s = "APCA AAA PASS";' } }
+  }, env);
+  assert.equal(denyIde.status, 0);
+  assert.equal(JSON.parse(denyIde.stdout).decision, 'deny');
+
+  const allowIde = runHook('hooks/audit-restraint.mjs', {
+    conversationId: 'conv-audit',
+    toolCall: { name: 'write_to_file', args: { TargetFile: path.join(env.dir, 'ok.ts'), CodeContent: 'export const ok = true;\n' } }
+  }, env);
+  assert.equal(allowIde.status, 0);
+  assert.equal(JSON.parse(allowIde.stdout).decision, 'allow');
+
+  const badJson = spawnSync(process.execPath, [path.join(ROOT, 'hooks', 'audit-restraint.mjs')], {
+    input: '{invalid-json',
+    env: { ...process.env, ANTIGRAVITY_CHAIN_STATE_PATH: env.statePath, ANTIGRAVITY_WORKSPACE: env.dir },
+    encoding: 'utf8'
+  });
+  assert.equal(badJson.status, 0);
+  assert.equal(JSON.parse(badJson.stdout).decision, 'allow');
   fs.rmSync(env.dir, { recursive: true, force: true });
 });

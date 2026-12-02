@@ -147,11 +147,12 @@ def validate_hooks_config(root: Path, findings: list[Finding]) -> None:
         data = json.loads(hooks_path.read_text("utf-8"))
     except (OSError, json.JSONDecodeError):
         return
-    if not isinstance(data.get("agi"), dict):
-        add(findings, "error", "hooks.invalid_schema", Path("hooks.json"), "hooks.json must define 'agi' mapping")
+    hooks_section = data.get("auc") or data.get("agi")
+    if not isinstance(hooks_section, dict):
+        add(findings, "error", "hooks.invalid_schema", Path("hooks.json"), "hooks.json must define 'auc' (or 'agi') mapping")
         return
     commands: list[str] = []
-    _collect_hook_commands(data["agi"], commands)
+    _collect_hook_commands(hooks_section, commands)
     for cmd in commands:
         for rel_target in re.findall(r"[^\s\"']+\.(?:mjs|ps1)", cmd):
             if not (root / rel_target).is_file():

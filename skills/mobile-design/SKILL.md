@@ -2,7 +2,7 @@
 name: mobile-design
 description: Mobile-first design thinking and decision-making for iOS and Android apps. Touch interaction, performance patterns, platform conventions. Teaches principles, not fixed values. Use when building React Native, Flutter, or native mobile apps.
 when_to_use: "When designing mobile app interfaces for iOS/Android, React Native, or Flutter. Touch interaction and platform conventions. NOT for web apps."
-allowed-tools: Read, Glob, Grep, Bash
+allowed-tools: read_file, run_command
 version: 1.0.0
 ---
 
@@ -19,7 +19,7 @@ version: 1.0.0
 
 | Script | Purpose | Usage |
 |--------|---------|-------|
-| `scripts/mobile_audit.py` | Mobile UX & Touch Audit | `python scripts/mobile_audit.py <project_path>` |
+| `scripts/verify_all.py` | Mobile & Platform Quality Verification | `python scripts/verify_all.py <project_path> --no-runtime` |
 
 ---
 

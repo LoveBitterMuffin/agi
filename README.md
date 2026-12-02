@@ -5,8 +5,8 @@
 # 🧠 AUC — Antigravity Unified Core
 ### Autonomous Full-Cycle SDLC & Intelligence Core for Google Antigravity
 
-[![Version](https://img.shields.io/badge/version-1.6.0-blue.svg?style=for-the-badge)](plugin.json)
-[![Tests](https://img.shields.io/badge/tests-51%20passed-brightgreen.svg?style=for-the-badge)](tests/)
+[![Version](https://img.shields.io/badge/version-1.6.1-blue.svg?style=for-the-badge)](plugin.json)
+[![Tests](https://img.shields.io/badge/tests-74%20passed-brightgreen.svg?style=for-the-badge)](tests/)
 [![Architecture](https://img.shields.io/badge/architecture-Carpati%20L0%2FL1%2FL2-8A2BE2.svg?style=for-the-badge)](memory/)
 [![CI/CD](https://img.shields.io/badge/CI%2FCD-Universal%20Harness%C2%B2-orange.svg?style=for-the-badge)](harness/)
 [![Security](https://img.shields.io/badge/security-Base64%20%2B%20Eval%20Hardened-red.svg?style=for-the-badge)](hooks/command-guard.mjs)
@@ -20,7 +20,7 @@
 [Архитектура](#-архитектура-экосистемы) •
 [24 Специалиста](#-ростер-24-sdlc-специалистов) •
 [Установка](#-установка-и-быстрый-старт) •
-[Релиз 1.6.0](#-что-нового-в-версии-160)
+[Релиз 1.6.1](#-что-нового-в-версии-161)
 
 ---
 
@@ -104,7 +104,7 @@
 
 ### Способ 1: Установка в профиль Antigravity (Рекомендуется)
 ```powershell
-git clone https://github.com/LoveBitterMuffin/agi.git "$env:USERPROFILE\.gemini\config\plugins\antigravity-unified-core"
+git clone https://github.com/LoveBitterMuffin/antigravity-unified-core.git "$env:USERPROFILE\.gemini\config\plugins\antigravity-unified-core"
 ```
 
 ### Способ 2: Запуск проверочного набора тестов
@@ -112,11 +112,15 @@ git clone https://github.com/LoveBitterMuffin/agi.git "$env:USERPROFILE\.gemini\
 cd "$env:USERPROFILE\.gemini\config\plugins\antigravity-unified-core"
 node --test tests/*.test.mjs
 ```
-*(Ожидаемый результат: 51 tests passed, 0 failures).*
+*(Ожидаемый результат: 74 tests passed, 0 failures).*
 
 ---
 
-## 📦 Что нового в версии 1.6.0
+## 📦 Что нового в версии 1.6.1
+
+* 🧪 **Runtime UI & Locale Audit (`SPEC-2026-003`):** аудит UI/RU-локали в `scripts/audit-code.ps1`, пост-обработка `hooks/harness-post-tool.mjs` и CLI-сниппет `scripts/dom-audit-snippet.mjs --print`.
+* 🧱 **Design Systems & Taste Canon (`SPEC-2026-002`):** главы `CH-019` (`019_domain_design_systems_enterprise.md`), `CH-098` (`098_taste_canon.md`), протокол `06-taste-epistemic-protocol.md` и `data/taste-canon.json` v1.1.0.
+* 🛡️ **Runtime Parity & Hook Isolation (`SPEC-2026-001`):** оптимизация бюджета `rules/*.md` и `skills/*/SKILL.md`, жёсткая изоляция воркспейса в хуках, очистка дублей `scripts/data/**` и `scripts/hook-*.ps1`.
 
 * 🎨 **Ребрендинг AUC:** официальный переход на **AUC (Antigravity Unified Core)** с новым вектором `assets/logo.svg`.
 * 🤖 **Автодетекция субагентов (AC-01):** парсинг транскриптов и изоляция субагентов от Lead-сессий.
@@ -124,7 +128,7 @@ node --test tests/*.test.mjs
 * 🔍 **Надёжный парсинг (AC-03):** очистка экранированных кавычек в путях транскрипта и фильтрация отрицаний в спеках.
 * ⚡ **Неблокирующий PostToolUse (AC-04):** вынос `audit-restraint` из синхронных хуков вызова инструментов.
 * 🚦 **Исправление логики гейтов (AC-05):** допуск `research`-субагентов до Gate 0 и учёт `read_file`/`view_file`.
-* 📊 **Расширенный тестовый пакет:** 51 автотест Node.js (100% green), 17 тестов Python Toolkit, 150 тестов Engine.
+* 📊 **Расширенный тестовый пакет:** 74 автотеста Node.js (100% green), 17 тестов Python Toolkit, 150 тестов Engine, 70 навыков и 24 агента.
 
 ---
 

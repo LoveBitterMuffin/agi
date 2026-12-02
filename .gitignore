@@ -1,7 +1,11 @@
 __pycache__/
 *.py[cod]
 *$py.class
+.pytest_cache/
 node_modules/
 scratch/
 *.zip
 .worktrees/
+harness_incidents.json
+.DS_Store
+Thumbs.db

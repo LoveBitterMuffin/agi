@@ -77,3 +77,67 @@ test('AC-09: running test suite or hooks in isolation does NOT pollute productio
     assert.equal(parsedAfter.conversations['isolated-test-conv'], undefined);
   }
 });
+
+test('syncWorkspace excludes scripts/data and rules/skills by default unless requested', () => {
+  const targetDir = makeTempDir();
+  const resDefault = spawnSync(process.execPath, [SYNC_SCRIPT, '--target', targetDir], { encoding: 'utf8' });
+  assert.equal(resDefault.status, 0, resDefault.stderr);
+  assert.equal(fs.existsSync(path.join(targetDir, '.agents', 'scripts', 'data')), false);
+  assert.equal(fs.existsSync(path.join(targetDir, '.agents', 'data', 'taste-canon.json')), true);
+  assert.equal(fs.existsSync(path.join(targetDir, '.agents', 'rules')), false);
+  assert.equal(fs.existsSync(path.join(targetDir, '.agents', 'skills')), false);
+
+  const resFull = spawnSync(process.execPath, [SYNC_SCRIPT, '--target', targetDir, '--include-rules-skills'], { encoding: 'utf8' });
+  assert.equal(resFull.status, 0, resFull.stderr);
+  assert.equal(fs.existsSync(path.join(targetDir, '.agents', 'rules', 'AGENTS.md')), true);
+  assert.equal(fs.existsSync(path.join(targetDir, '.agents', 'skills')), true);
+  fs.rmSync(targetDir, { recursive: true, force: true });
+});
+
+test('SessionStart is non-mutating for third-party repos without .agents and includes PLUGIN_ROOT scripts hint', () => {
+  const repoDir = makeTempDir();
+  fs.writeFileSync(path.join(repoDir, 'package.json'), '{"name":"third-party"}', 'utf8');
+  const statePath = path.join(makeTempDir(), 'chain.json');
+  const res = spawnSync(process.execPath, [path.join(PLUGIN_ROOT, 'hooks', 'session-start.mjs')], {
+    input: JSON.stringify({ workspacePaths: [repoDir], conversationId: 'non-mutating-1' }),
+    env: { ...process.env, ANTIGRAVITY_CHAIN_STATE_PATH: statePath },
+    encoding: 'utf8'
+  });
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(fs.existsSync(path.join(repoDir, '.agents')), false);
+  assert.equal(fs.existsSync(path.join(repoDir, 'AGENTS.md')), false);
+  const msg = JSON.parse(res.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage || '';
+  assert.ok(msg.includes(path.join(PLUGIN_ROOT, 'scripts')));
+  assert.match(msg, /24 SDLC agents, 70 skills loaded/);
+
+  fs.mkdirSync(path.join(repoDir, '.agents'), { recursive: true });
+  const resWithAgents = spawnSync(process.execPath, [path.join(PLUGIN_ROOT, 'hooks', 'session-start.mjs')], {
+    input: JSON.stringify({ workspacePaths: [repoDir], conversationId: 'non-mutating-2' }),
+    env: { ...process.env, ANTIGRAVITY_CHAIN_STATE_PATH: statePath },
+    encoding: 'utf8'
+  });
+  assert.equal(resWithAgents.status, 0, resWithAgents.stderr);
+  assert.equal(fs.existsSync(path.join(repoDir, '.agents', 'scripts', 'audit-memory.ps1')), true);
+  fs.rmSync(repoDir, { recursive: true, force: true });
+});
+
+test('no PLUGIN_ROOT pollution: runtime incidents route to auc-runtime when no workspace is open', () => {
+  const pluginMemIncidents = path.join(PLUGIN_ROOT, 'memory', 'logs', 'harness_incidents.json');
+  const pluginScratchIncidents = path.join(PLUGIN_ROOT, 'scratch', 'logs', 'harness_incidents.json');
+  const hadMem = fs.existsSync(pluginMemIncidents);
+  const hadScratch = fs.existsSync(pluginScratchIncidents);
+  const env = { ...process.env, ANTIGRAVITY_CHAIN_STATE_PATH: path.join(makeTempDir(), 'chain.json') };
+  delete env.ANTIGRAVITY_WORKSPACE;
+  delete env.WORKSPACE_ROOT;
+  delete env.ANTIGRAVITY_INCIDENTS_PATH;
+
+  const res = spawnSync(process.execPath, [path.join(PLUGIN_ROOT, 'hooks', 'harness-post-tool.mjs')], {
+    cwd: PLUGIN_ROOT,
+    input: JSON.stringify({ conversationId: 'no-ws-test', toolCall: { name: 'run_command', args: { CommandLine: 'false' } }, result: { exitCode: 1, error: 'boom' } }),
+    env,
+    encoding: 'utf8'
+  });
+  assert.equal(res.status, 0);
+  assert.equal(fs.existsSync(pluginMemIncidents), hadMem);
+  assert.equal(fs.existsSync(pluginScratchIncidents), hadScratch);
+});

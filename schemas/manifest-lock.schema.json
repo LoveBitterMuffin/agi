@@ -1,12 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://ag-kit.local/schemas/manifest-lock.schema.json",
-  "title": "AG Kit Component Lock",
+  "title": "AUC Component Lock",
+  "description": "Integrity lock contract using strict SemVer kitVersion (aligned with plugin.json 1.6.1).",
   "type": "object",
   "required": ["schemaVersion", "kitVersion", "manifestSha256", "components"],
   "properties": {
+    "$schema": {"type": "string"},
     "schemaVersion": {"const": "1.0.0"},
-    "kitVersion": {"type": "string"},
+    "kitVersion": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"
+    },
     "manifestSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "components": {
       "type": "object",

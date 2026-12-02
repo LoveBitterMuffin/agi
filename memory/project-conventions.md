@@ -1,7 +1,7 @@
 ---
 type: project
 created: 2026-05-25
-updated: 2026-11-28
+updated: 2026-12-03
 ---
 
 # Project Conventions
@@ -10,10 +10,10 @@ updated: 2026-11-28
 - Always create a new dedicated branch for major code changes.
 - Branch name format should follow: `feature/[task-slug]` or `fix/[bug-slug]`.
 
-## Supported Platform & Branding (AGI v1.5.0)
-- **AGI** (`antigravity-unified-core`) is an engineering plugin for **Google Antigravity** (and Gemini CLI compatible agent setups), packaged via `plugin.json` and `hooks.json`.
+## Supported Platform & Branding (AUC v1.6.1)
+- **AUC** (`antigravity-unified-core`) is an engineering plugin for **Google Antigravity** (and Gemini CLI compatible agent setups), packaged via `plugin.json` and `hooks.json`.
 - Do not claim compatibility with unrelated coding assistants unless the user explicitly expands scope.
-- Copy on the website, docs, FAQ, README, and CHANGELOG should describe AGI v1.5.0 accurately, including `ANTIGRAVITY_MAX_CHAIN_CALLS` (default `5`, `unlimited` when explicitly set).
+- Copy on the website, docs, FAQ, README, and CHANGELOG should describe AUC v1.6.1 accurately, including `ANTIGRAVITY_MAX_CHAIN_CALLS` (default `5`, `unlimited` when explicitly set).
 
 ## Security Standards & Command Validation
 - **UTF-16LE Base64 Security Decoder**: Pre-execution hooks (`hooks/validate-tool-call.mjs` + `hooks/command-guard.mjs`) intercept PowerShell Base64 encoded execution flags (`-EncodedCommand`, `-enc`, `-e`). Payloads are decoded from UTF-16LE and validated against destructive command rules.

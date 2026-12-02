@@ -2,6 +2,7 @@
 
 import process from 'node:process';
 import { isMainModule, readStdinText, tryParseJson } from './fs-atomic.mjs';
+import { resolveTranscriptPath } from './memory-bootstrap.mjs';
 import { readChainState, resetChainState } from './tool-chain-state.mjs';
 import { inspectTurnTranscript } from './quad-loop-guard.mjs';
 
@@ -41,7 +42,8 @@ async function main() {
   }
 
   const userInput = typeof payload?.lastUserInput === 'string' ? payload.lastUserInput : '';
-  const transcript = payload?.transcriptPath ? inspectTurnTranscript(payload.transcriptPath, userInput) : null;
+  const tPath = resolveTranscriptPath(payload);
+  const transcript = tPath ? inspectTurnTranscript(tPath, userInput) : null;
   const turnAnchor = transcript?.turnAnchor || '';
   const { shouldReset, resetTurn } = getResetDecision(payload, turnAnchor);
 

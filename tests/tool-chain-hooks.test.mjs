@@ -40,10 +40,22 @@ test('extractToolName and extractCommand support Antigravity camelCase toolCall 
   assert.equal(extractToolName({ toolCall: { name: 'invoke_subagent', args: {} } }), 'invoke_subagent');
 });
 
-test('lead tool-chain bound (5 calls) is enforced and unlimited when configured', () => {
+test('lead tool-chain bound defaults to unlimited when unset and enforces explicit numeric limits', () => {
   const origEnv = process.env.ANTIGRAVITY_MAX_CHAIN_CALLS;
   delete process.env.ANTIGRAVITY_MAX_CHAIN_CALLS;
   try {
+    const defaultUnlimPath = makeTempStatePath();
+    for (let i = 1; i <= 12; i++) {
+      const res = recordToolCall({
+        toolName: 'run_command',
+        payload: { conversationId: 'conv-default', lastUserInput: 'prompt 1' },
+        filePath: defaultUnlimPath
+      });
+      assert.equal(res.allowed, true);
+      assert.equal(res.count, i);
+    }
+
+    process.env.ANTIGRAVITY_MAX_CHAIN_CALLS = '5';
     const filePath = makeTempStatePath();
     for (let i = 1; i <= 5; i++) {
       const res = recordToolCall({

@@ -2,7 +2,7 @@
 name: frontend-design
 description: Anti-slop frontend design for web UI — landing pages, portfolios, marketing/product sites, and redesigns. Reads the brief, infers the right direction, and ships interfaces that don't look templated. Real design systems when applicable, audit-first on redesigns, strict pre-flight check. NOT for mobile apps.
 when_to_use: "When designing or building web UI — components, layouts, color, typography, landing pages, or redesigns. NOT for mobile apps (use mobile-design)."
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash
+allowed-tools: read_file, write_file, edit_file, run_command
 version: 1.0.0
 ---
 
@@ -10,19 +10,23 @@ version: 1.0.0
 >
 > | File | When to read |
 > |------|--------------|
+> | [design-spec](../design-spec/SKILL.md) | Authoring W3C DTCG + OKLCH `DESIGN.md` token contracts BEFORE writing UI |
+> | [enterprise-ui](../enterprise-ui/SKILL.md) | Dashboards, data grids (`>50` rows), multi-step product UI, modals, DS governance |
 > | [style-minimalist.md](style-minimalist.md) | Clean, editorial, monochrome minimalism |
 > | [style-brutalist.md](style-brutalist.md) | Raw industrial / terminal, data-heavy |
 > | [redesign.md](redesign.md) | Upgrading an existing UI (audit-first) |
 > | [references/design-details.md](references/design-details.md) | Full design system tables (2.A/2.B), bias-correction catalogs (4.1-4.11), TSX skeletons (5.A-5.C), AI Tells (9.A-9.F), pattern vocabulary (10), redesign protocol (11), block schema (12), Appendices A-C |
-> | `scripts/ux_audit.py` | UX & accessibility audit of built UI |
-> | `scripts/accessibility_checker.py` | Focused accessibility check |
+> | `scripts/audit-ui.mjs` | Static W3C DTCG / OKLCH / RTL / UI contract audit |
+> | `scripts/dom-audit-snippet.mjs` | Live DOM, contrast (`APCA` + `WCAG 2.2 AA`), target-size & `CLS` audit via `chrome-devtools-mcp` |
+> | `scripts/ui-search.py` | Design system & pattern BM25 search |
+> | `scripts/checklist.py` | Fast UX, accessibility & UI verification checklist |
 >
 > _Design rules below adapted from [taste-skill](https://github.com/Leonxlnx/taste-skill) by Leonxlnx (MIT). Mobile UI lives in the separate `mobile-design` skill._
 
 
 # Frontend Design — Anti-Slop Web UI
 
-> Landing pages, portfolios, and redesigns. Not dashboards, not data tables, not multi-step product UI.
+> Landing pages, portfolios, and redesigns. Define your `DESIGN.md` token contract first via [design-spec](../design-spec/SKILL.md). For dashboards, data tables, or multi-step product UI, switch to [enterprise-ui](../enterprise-ui/SKILL.md).
 > Every rule below is **contextual**. None of it fires automatically. First read the brief, then pull only what fits.
 
 ---
@@ -47,10 +51,10 @@ Example reads:
 - *"Reading this as: solo designer portfolio for hiring managers, with an editorial / kinetic-type language, leaning toward native CSS + scroll-driven animation + custom typography."*
 - *"Reading this as: redesign of a public-sector service site, with a trust-first language, leaning toward GOV.UK Frontend or USWDS."*
 
-### 0.C If the brief is ambiguous, ask one question, do not guess
-Ask exactly **one** clarifying question - never a multi-question dump - and only when the design read genuinely diverges. Example: *"Should this feel closer to Linear-clean or Awwwards-experimental?"*
+### 0.C Gate 0 Alignment — If the brief diverges, invoke `ask_question`, do not guess
+When architectural, visual, or aesthetic choices genuinely diverge (before writing `DESIGN.md` or UI code), align through **AUC Gate 0** (`ask_question`) with **2–4 structured options** — placing the technically optimal choice first prefixed with `(Recommended)` (e.g., *"Should this feel closer to: (Recommended) Linear-clean editorial minimalism, Bold typographic brutalism, or Warm tactile showcase?"*).
 
-If you can confidently infer from context, **do not ask**. Just declare the design read and proceed.
+If the direction is unambiguous from the brief and existing brand assets, declare the Design Read and proceed directly to `DESIGN.md` via [design-spec](../design-spec/SKILL.md).
 
 ### 0.D Anti-Default Discipline
 Do not default to: AI-purple gradients, centered hero over dark mesh, three equal feature cards, generic glassmorphism on everything, infinite-loop micro-animations everywhere, Inter + slate-900. These are the LLM defaults. Reach past them deliberately based on the design read.
@@ -159,14 +163,14 @@ This rule is non-negotiable. The agent has historically ignored em-dash limits w
 ## 13. OUT OF SCOPE
 
 This skill is NOT for:
-* Dashboards / dense product UI / admin panels (use Fluent, Carbon, Atlassian, or Polaris from Section 2.A).
-* Data tables (use TanStack Table or AG Grid).
-* Multi-step forms / wizards (use Form-specific patterns; this skill won't make them better).
+* Dashboards / dense product UI / admin panels — use [enterprise-ui](../enterprise-ui/SKILL.md) (and Fluent, Carbon, Atlassian, or Polaris from Section 2.A).
+* Data tables (`> 50` rows, virtualized grids, faceted filters, batch actions) — use [enterprise-ui](../enterprise-ui/SKILL.md) with TanStack Table or AG Grid.
+* Multi-step forms / wizards / draft persistence — use [enterprise-ui](../enterprise-ui/SKILL.md).
 * Code editors (use Monaco / CodeMirror with their official skinning).
-* Native mobile (use Apple HIG / Material directly).
+* Native mobile (use Apple HIG / Material directly via `mobile-design`).
 * Realtime collab UIs (presence, cursors, OT-aware - different problem class).
 
-If the brief is one of the above, **say so explicitly**, point to the right tool, and only apply this skill's marketing-page / about-page / landing-page parts to the surfaces where they apply.
+If the brief is one of the above, **say so explicitly**, delegate to [enterprise-ui](../enterprise-ui/SKILL.md) (and lock W3C DTCG + OKLCH tokens in [design-spec](../design-spec/SKILL.md)), and only apply this skill's marketing-page / about-page / landing-page parts to the surfaces where they apply.
 
 ---
 
@@ -238,6 +242,7 @@ Run this matrix before outputting code. This is the last filter.
 - [ ] **No AI Tells** from Section 9 (Inter as default, AI-purple, three-equal cards, Jane Doe, Acme, "Quietly in use at")?
 - [ ] **Core Web Vitals** plausibly hit (LCP < 2.5s, INP < 200ms, CLS < 0.1)?
 - [ ] **One design system** per project (no Material + shadcn mixed)?
+- [ ] **Token contract & automated UI audit**: `DESIGN.md` conforms to [design-spec](../design-spec/SKILL.md) (W3C DTCG + `OKLCH`), and UI passes `scripts/audit-ui.mjs` + live `scripts/dom-audit-snippet.mjs` via `chrome-devtools-mcp`?
 
 If a single checkbox cannot be honestly ticked, the page is not done. Fix it before delivering.
 

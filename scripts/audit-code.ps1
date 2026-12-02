@@ -46,7 +46,7 @@ if ($isProjectGit) {
     } else {
         @(git -C $repoRoot -c core.quotepath=false diff --cached 2>$null)
     }
-    $porcelainLines = @(git -C $repoRoot -c core.quotepath=false status --porcelain 2>$null)
+    $porcelainLines = @(git -C $repoRoot -c core.quotepath=false status --porcelain -uall 2>$null)
     $ErrorActionPreference = $prevEap
 }
 
@@ -112,6 +112,8 @@ if ($hasHead) {
 # 3. Check Diff Lines for Anti-Slop Violations (Added Lines only)
 $ruSlop = [regex]::Unescape('\u0444\u0443\u043d\u043a\u0446\u0438\u044f \u0434\u043b\u044f|\u0432\u043e\u0437\u0432\u0440\u0430\u0449\u0430\u0435\u043c \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442|\u0438\u043d\u0438\u0446\u0438\u0430\u043b\u0438\u0437\u0430\u0446\u0438\u044f \u043f\u0435\u0440\u0435\u043c\u0435\u043d\u043d|\u0446\u0438\u043a\u043b \u043f\u043e|\u0441\u043e\u0437\u0434\u0430\u0435\u043c \u044d\u043a\u0437\u0435\u043c\u043f\u043b\u044f\u0440|\u043e\u0431\u0440\u0430\u0431\u043e\u0442\u043a\u0430 \u043e\u0448\u0438\u0431\u043a\u0438')
 $slopPattern = "(?i)\/\/\s*(?:function to|initialize variables|return the result|loop through|create instance|$ruSlop)\b"
+$r41SlopPattern = '(?i)(?:APCA\s+AAA\s+PASS|WCAG\s+2\.2\s+AAA\s+PASS|STATUS\s*//\s*NODE-PULSE|HEX-AERO-DS\s*//)'
+$testFilePattern = '(?i)(?:^|/)(?:__tests__|tests?)/|(?:\.|_)(?:test|spec)\.[^./]+$|/test_[^/]+\.py$'
 
 $currentFile = ""
 foreach ($line in $diffLines) {
@@ -120,7 +122,7 @@ foreach ($line in $diffLines) {
         continue
     }
 
-    if ($line -match '^\+([^\+].*)$' -and $currentFile -match $srcRegexFwd) {
+    if ($currentFile -match $srcRegexFwd -and $line -match '^\+([^\+].*)$') {
         $addedContent = $matches[1]
 
         if ($addedContent -match 'catch\s*\([^)]*\)\s*\{\s*\}' -or
@@ -138,9 +140,53 @@ foreach ($line in $diffLines) {
             $warnings += "Anti-Slop Warning in '$currentFile': Tautological AI comment slop detected ('$($addedContent.Trim())')."
         }
 
+        if ($currentFile -notmatch $testFilePattern -and $addedContent -match $r41SlopPattern) {
+            $warnings += "Anti-Slop Warning (R-41) in '$currentFile': Synthetic telemetry stamp detected ('$($addedContent.Trim())')."
+        }
+
         if ($addedContent -match '^\s*\/\/\s*(?:const|let|var|function|def|import|class)\s+[a-zA-Z0-9_]+') {
             $warnings += "Anti-Slop Warning in '$currentFile': Commented-out dead code detected ('$($addedContent.Trim())'). Use Git history."
         }
+    }
+}
+
+# 3b. UI & RU Locale Audit (Changed UI/locale files, or workspace scan when non-Git)
+$uiRegex = '(?:\.(?:tsx|jsx|vue|svelte|html|css|scss)$|(?:^|[\\/])locales[\\/]ru[\\/][^\\/]+\.json$|\.ru\.json$)'
+$rawUiFiles = @()
+if ($isProjectGit) {
+    $rawUiFiles = @($untrackedFiles + $modifiedFiles | Where-Object {
+        $_ -match $uiRegex -and $_ -notmatch '[\\/](?:dist|node_modules)[\\/]'
+    } | ForEach-Object { Join-Path $repoRoot $_ } | Where-Object { Test-Path $_ })
+} else {
+    foreach ($uiRoot in @("src", "app", "lib", "locales")) {
+        $uiRootPath = Join-Path $repoRoot $uiRoot
+        if (Test-Path $uiRootPath) {
+            $rawUiFiles += @(Get-ChildItem $uiRootPath -Recurse -File -ErrorAction SilentlyContinue | Where-Object {
+                $_.FullName -match $uiRegex -and $_.FullName -notmatch '[\\/](?:dist|node_modules|__pycache__)[\\/]'
+            } | ForEach-Object { $_.FullName })
+        }
+    }
+}
+$changedUiFiles = @($rawUiFiles | Select-Object -Unique)
+
+$auditUiScript = Join-Path $PSScriptRoot "audit-ui.mjs"
+if ($changedUiFiles.Count -gt 0 -and (Test-Path $auditUiScript) -and (Get-Command node -ErrorAction SilentlyContinue)) {
+    try {
+        $prevEap = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        $uiJson = (& node $auditUiScript --json @changedUiFiles 2>$null) -join "`n"
+        $ErrorActionPreference = $prevEap
+        if ($uiJson) {
+            $uiRes = $uiJson | ConvertFrom-Json
+            foreach ($err in @($uiRes.errors)) {
+                $failures += "UI Audit Violation in '$($err.file):$($err.line)' [$($err.rule)]: $($err.message)"
+            }
+            foreach ($warn in @($uiRes.warnings)) {
+                $warnings += "UI Audit Warning in '$($warn.file):$($warn.line)' [$($warn.rule)]: $($warn.message)"
+            }
+        }
+    } catch {
+        $warnings += "UI Audit skipped due to runner error: $($_.Exception.Message)"
     }
 }
 

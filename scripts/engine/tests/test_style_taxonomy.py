@@ -9,10 +9,9 @@ import unittest
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = SCRIPTS_DIR.parent / "data"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-from core import search  # noqa: E402
+from core import DATA_DIR, search  # noqa: E402
 from design_system import _style_is_dark_primary  # noqa: E402
 
 

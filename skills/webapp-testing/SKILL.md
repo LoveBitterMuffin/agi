@@ -2,7 +2,7 @@
 name: webapp-testing
 description: Web application testing principles. E2E, Playwright, deep audit strategies.
 when_to_use: "When writing E2E tests with Playwright, performing deep web app audits, or testing user flows. Use with /test workflow."
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash
+allowed-tools: read_file, write_file, edit_file, run_command
 version: 1.0.0
 ---
 
@@ -16,9 +16,9 @@ version: 1.0.0
 
 | Script | Purpose | Usage |
 |--------|---------|-------|
-| `scripts/playwright_runner.py` | Basic browser test | `python scripts/playwright_runner.py https://example.com` |
-| | With screenshot | `python scripts/playwright_runner.py <url> --screenshot` |
-| | Accessibility check | `python scripts/playwright_runner.py <url> --a11y` |
+| `scripts/verify_all.py` | Automated E2E & runtime suite | `python scripts/verify_all.py . --url https://example.com` |
+| `scripts/checklist.py` | Fast runtime smoke checklist | `python scripts/checklist.py . --url https://example.com` |
+| `scripts/audit-ui.mjs` | Static UI contract & layout check | `node scripts/audit-ui.mjs` |
 
 **Requires:** `pip install playwright && playwright install chromium`
 

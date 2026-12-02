@@ -183,8 +183,9 @@ Use the project-planner agent to create {task-slug}.md:
 ### Step 4: Verification (MANDATORY)
 The LAST agent must run appropriate verification scripts:
 ```bash
-python .agents/skills/vulnerability-scanner/scripts/security_scan.py .
-python .agents/skills/lint-and-validate/scripts/lint_runner.py .
+powershell -ExecutionPolicy Bypass -File scripts/audit-code.ps1
+python -B scripts/validate_kit.py
+powershell -ExecutionPolicy Bypass -File harness/run-harness.ps1
 ```
 
 ### Step 5: Synthesize Results
@@ -211,8 +212,8 @@ Combine all agent outputs into unified report.
 | 3 | test-engineer | Verification scripts | ✅ |
 
 ### Verification Scripts Executed
-- [x] security_scan.py → Pass/Fail
-- [x] lint_runner.py → Pass/Fail
+- [x] `scripts/audit-code.ps1` → Pass/Fail
+- [x] `scripts/validate_kit.py` / `harness/run-harness.ps1` → Pass/Fail
 
 ### Key Findings
 1. **[Agent 1]**: Finding
@@ -236,7 +237,7 @@ Combine all agent outputs into unified report.
 Before completing orchestration, verify:
 
 1. ✅ **Agent Count:** `invoked_agents >= 3`
-2. ✅ **Scripts Executed:** At least `security_scan.py` ran
+2. ✅ **Scripts Executed:** At least `scripts/audit-code.ps1` or `harness/run-harness.ps1` ran
 3. ✅ **Report Generated:** Orchestration Report with all agents listed
 
 > **If any check fails → DO NOT mark orchestration complete. Invoke more agents or run scripts.**

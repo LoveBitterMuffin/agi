@@ -1,7 +1,10 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+
+export const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const SLEEP_ARR = new Int32Array(new SharedArrayBuffer(4));
 const RETRY_CODES = new Set(['EPERM', 'EBUSY', 'EACCES']);
@@ -94,20 +97,31 @@ export function withStateLock(filePath, fn) {
   }
 }
 
+export function samePath(a, b) {
+  if (!a || !b) return false;
+  const pa = path.resolve(a), pb = path.resolve(b);
+  return process.platform === 'win32' ? pa.toLowerCase() === pb.toLowerCase() : pa === pb;
+}
+
+export function isExplicitWorkspaceTarget(payload = {}) {
+  const wsPath = Array.isArray(payload?.workspacePaths) ? payload.workspacePaths.find((p) => typeof p === 'string' && p.trim()) : null;
+  return Boolean(wsPath || payload?.workspaceRoot || payload?.workspace || payload?.cwd || payload?.projectRoot || process.env.ANTIGRAVITY_WORKSPACE || process.env.WORKSPACE_ROOT);
+}
+
 export function resolveWorkspaceRoot(payload = {}) {
-  const candidates = [
-    payload?.workspaceRoot,
-    payload?.workspace,
-    payload?.cwd,
-    payload?.projectRoot,
-    process.env.ANTIGRAVITY_WORKSPACE,
-    process.env.WORKSPACE_ROOT,
-    process.cwd()
-  ];
-  for (const c of candidates) {
-    if (typeof c === 'string' && c.trim()) return path.resolve(c.trim());
-  }
+  const wsPath = Array.isArray(payload?.workspacePaths) ? payload.workspacePaths.find((p) => typeof p === 'string' && p.trim()) : null;
+  const candidates = [wsPath, payload?.workspaceRoot, payload?.workspace, payload?.cwd, payload?.projectRoot, process.env.ANTIGRAVITY_WORKSPACE, process.env.WORKSPACE_ROOT, process.cwd()];
+  for (const c of candidates) if (typeof c === 'string' && c.trim()) return path.resolve(c.trim());
   return process.cwd();
+}
+
+export function resolveRuntimeStateDir(payload = {}) {
+  const ws = resolveWorkspaceRoot(payload);
+  if (samePath(ws, PLUGIN_ROOT) && !isExplicitWorkspaceTarget(payload)) {
+    const home = process.env.USERPROFILE || process.env.HOME || '';
+    return home ? path.join(home, '.gemini', 'antigravity', 'scratch', 'auc-runtime') : path.join(os.tmpdir(), 'auc-runtime');
+  }
+  return ws;
 }
 
 export function isProjectRoot(targetDir) {

@@ -2,7 +2,7 @@
 name: geo-fundamentals
 description: Generative Engine Optimization for AI search engines (ChatGPT, Claude, Perplexity).
 when_to_use: "When optimizing content for AI search engines like ChatGPT, Claude, or Perplexity. Generative Engine Optimization."
-allowed-tools: Read, Glob, Grep
+allowed-tools: read_file, run_command
 version: 1.0.0
 ---
 
@@ -154,5 +154,5 @@ How AI engines select content to cite:
 
 | Script | Purpose | Command |
 |--------|---------|---------|
-| `scripts/geo_checker.py` | GEO audit (AI citation readiness) | `python scripts/geo_checker.py <project_path>` |
+| `scripts/verify_all.py` | GEO & content verification suite | `python scripts/verify_all.py <project_path> --no-runtime` |
 
