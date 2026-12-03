@@ -9,11 +9,21 @@ import re
 from pathlib import Path
 
 # Fix Windows console encoding for Unicode output
-try:
-    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
-except AttributeError:
-    pass  # Python < 3.7
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+SKIP_DIRS = {"node_modules", ".git", "dist", "build", "__pycache__", ".venv", "venv"}
+
+
+def _is_skipped(path: Path, root: Path) -> bool:
+    try:
+        rel_parts = path.relative_to(root).parts
+    except ValueError:
+        rel_parts = path.parts
+    return any(part in SKIP_DIRS for part in rel_parts)
+
 
 def find_api_files(project_path: Path) -> list:
     """Find API-related files."""
@@ -26,13 +36,29 @@ def find_api_files(project_path: Path) -> list:
         "**/swagger.json", "**/swagger.yaml",
         "**/openapi.json", "**/openapi.yaml"
     ]
-    
-    files = []
-    for pattern in patterns:
-        files.extend(project_path.glob(pattern))
-    
-    # Exclude node_modules, etc.
-    return [f for f in files if not any(x in str(f) for x in ['node_modules', '.git', 'dist', 'build', '__pycache__'])]
+    candidates = {f for pat in patterns for f in project_path.glob(pat)}
+    return sorted(f for f in candidates if f.is_file() and not _is_skipped(f, project_path))
+
+def _check_path_methods(path: str, methods: object, issues: list) -> None:
+    if not isinstance(methods, dict):
+        return
+    http_methods = {'get', 'post', 'put', 'patch', 'delete'}
+    for method, details in methods.items():
+        if method.lower() not in http_methods or not isinstance(details, dict):
+            continue
+        if 'responses' not in details:
+            issues.append(f"[X] {method.upper()} {path}: No responses defined")
+        if 'summary' not in details and 'description' not in details:
+            issues.append(f"[!] {method.upper()} {path}: No description")
+
+
+def _check_openapi_paths(paths: object, passed: list, issues: list) -> None:
+    if not isinstance(paths, dict):
+        return
+    passed.append(f"[OK] {len(paths)} endpoints defined")
+    for path, methods in paths.items():
+        _check_path_methods(path, methods, issues)
+
 
 def check_openapi_spec(file_path: Path) -> dict:
     """Check OpenAPI/Swagger specification."""
@@ -73,18 +99,7 @@ def check_openapi_spec(file_path: Path) -> dict:
             if 'description' not in spec['info']:
                 issues.append("[!] API description missing")
         
-        if 'paths' in spec:
-            path_count = len(spec['paths'])
-            passed.append(f"[OK] {path_count} endpoints defined")
-            
-            # Check each path
-            for path, methods in spec['paths'].items():
-                for method, details in methods.items():
-                    if method in ['get', 'post', 'put', 'patch', 'delete']:
-                        if 'responses' not in details:
-                            issues.append(f"[X] {method.upper()} {path}: No responses defined")
-                        if 'summary' not in details and 'description' not in details:
-                            issues.append(f"[!] {method.upper()} {path}: No description")
+        _check_openapi_paths(spec.get('paths'), passed, issues)
         
     except Exception as e:
         issues.append(f"[X] Parse error: {e}")
@@ -161,7 +176,10 @@ def check_api_code(file_path: Path) -> dict:
 
 def main():
     target = sys.argv[1] if len(sys.argv) > 1 else "."
-    project_path = Path(target)
+    project_path = Path(target).resolve()
+    if not project_path.is_dir():
+        print(f"[X] Directory not found: {project_path}")
+        sys.exit(2)
     
     print("\n" + "=" * 60)
     print("  API VALIDATOR - Endpoint Best Practices Check")

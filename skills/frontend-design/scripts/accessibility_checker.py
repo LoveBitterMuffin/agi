@@ -13,17 +13,21 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 SKIP_DIRS = {"node_modules", ".next", "dist", "build", ".git", "coverage", "out"}
 
 
 def find_html_files(project_path: Path) -> list[Path]:
-    files = [
-        path
-        for path in project_path.rglob("*")
-        if path.is_file()
-        and path.suffix.lower() in {".html", ".jsx", ".tsx"}
-        and not any(part in SKIP_DIRS for part in path.parts)
-    ]
+    files = []
+    for path in project_path.rglob("*"):
+        if not path.is_file() or path.suffix.lower() not in {".html", ".jsx", ".tsx"}:
+            continue
+        if not any(part in SKIP_DIRS for part in path.relative_to(project_path).parts):
+            files.append(path)
     return sorted(files)
 
 

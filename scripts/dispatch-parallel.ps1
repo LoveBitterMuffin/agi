@@ -32,7 +32,7 @@ $specialistLabel = if ($TypeName -in @("self", "research")) { "Specialist" } els
 
 # Auto-detect domain shards if -Domains was not explicitly supplied
 if ($Domains.Count -eq 0) {
-    foreach ($rootCand in @("src", "handwriting_system/src", "app", "lib")) {
+    foreach ($rootCand in @("src", "app", "lib")) {
         $candPath = Join-Path $repoRoot $rootCand
         if (Test-Path $candPath) {
             $subDirs = @(Get-ChildItem -Path $candPath -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin @("__pycache__", "node_modules", "dist") } | Select-Object -First 4)

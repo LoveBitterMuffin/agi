@@ -1,10 +1,7 @@
 ---
 name: coordinator-mode
 description: Advanced multi-agent orchestration with parallel workers, synthesis protocols, and coordinator lifecycle. Use when complex tasks require multiple agents working in parallel with intelligent result synthesis.
-when_to_use: "When the user needs multi-agent coordination, parallel task execution, complex multi-domain work, or when /coordinate or /orchestrate is invoked. NOT for single-domain tasks."
-allowed-tools: read_file, run_command, write_file, edit_file, invoke_subagent
 version: 1.0.0
-effort: high
 ---
 
 # Coordinator Mode — Multi-Agent Orchestration
@@ -207,3 +204,12 @@ After all workers complete:
 4. **Verify independently** — verification workers shouldn't trust implementation workers
 5. **Track state** — note which workers are pending/completed/failed
 6. **Share scratchpad** — use a known directory for cross-worker artifacts
+
+---
+
+## Orchestrator Dispatch Summary
+
+When running via the `orchestrator` agent (`coordinator-mode` + `parallel-agents`):
+1. **Decompose** request into Research | Implementation | Verification subtasks (start with 2–3 workers, expand after synthesis if needed).
+2. **Dispatch** parallel reads (`Research`) and disjoint sequential/branched writes (`Implementation`).
+3. **Deliver** three outputs: **Worker Dispatch** (agents & scopes), **Synthesis Report** (consolidated analysis), and **Action Items** (file paths & verification status).

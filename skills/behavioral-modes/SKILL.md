@@ -1,8 +1,6 @@
 ---
 name: behavioral-modes
 description: AI operational modes (brainstorm, implement, debug, review, teach, ship, orchestrate). Use to adapt behavior based on task type.
-when_to_use: "When adapting AI behavior for specific task types: brainstorm, implement, debug, review, teach, ship, or orchestrate modes."
-allowed-tools: read_file, run_command
 version: 1.0.0
 ---
 
@@ -246,7 +244,7 @@ Switch modes when the work changes shape (e.g. drop from IMPLEMENT to DEBUG the 
 Users can explicitly request a mode:
 
 ```
-/brainstorm new feature ideas
+/brainstorming new feature ideas
 /implement the user profile page
 /debug why login fails
 /review this pull request

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Session Manager - AG Kit
+Session Manager - AUC
 =================================
 Analyzes project state, detects tech stack, tracks file statistics, and provides
 a summary of the current session.
@@ -11,6 +11,7 @@ Usage:
 """
 
 import os
+import sys
 import json
 import argparse
 from pathlib import Path
@@ -56,7 +57,7 @@ def analyze_package_json(root: Path) -> Dict[str, Any]:
 def count_files(root: Path) -> Dict[str, int]:
     stats = {"created": 0, "modified": 0, "total": 0}
     # Simple count for now, comprehensive tracking would require git diff or extensive history
-    exclude = {".git", "node_modules", ".next", "dist", "build", ".agents", ".agents", ".gemini", "__pycache__"}
+    exclude = {".git", "node_modules", ".next", "dist", "build", ".agents", ".gemini", "__pycache__"}
     
     for root_dir, dirs, files in os.walk(root):
         dirs[:] = [d for d in dirs if d not in exclude]
@@ -104,6 +105,9 @@ def print_status(root: Path):
     print("\n====================\n")
 
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description="Session Manager")
     parser.add_argument("command", choices=["status", "info"], help="Command to run")
     parser.add_argument("path", nargs="?", default=".", help="Project path")

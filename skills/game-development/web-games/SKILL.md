@@ -1,7 +1,7 @@
 ---
 name: web-games
 description: Web browser game development principles. Framework selection, WebGPU, optimization, PWA.
-allowed-tools: read_file, write_file, edit_file, run_command
+version: 1.0.0
 ---
 
 # Web Browser Game Development

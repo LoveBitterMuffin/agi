@@ -24,10 +24,10 @@ from pathlib import Path
 from datetime import datetime
 
 # Fix Windows console encoding
-try:
-    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-except:
-    pass
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 
 # Directories to skip
@@ -45,51 +45,35 @@ SKIP_PATTERNS = [
 ]
 
 
-def is_page_file(file_path: Path) -> bool:
+def is_page_file(file_path: Path, project_path: Path | None = None) -> bool:
     """Check if this file is likely a public-facing page."""
     name = file_path.name.lower()
     stem = file_path.stem.lower()
-    
-    # Skip utility/config files
     if any(skip in name for skip in SKIP_PATTERNS):
         return False
-    
-    # Check path - pages in specific directories are likely pages
-    parts = [p.lower() for p in file_path.parts]
-    page_dirs = ['pages', 'app', 'routes', 'views', 'screens']
-    
-    if any(d in parts for d in page_dirs):
+    rel = file_path.relative_to(project_path) if project_path else file_path
+    parts = [p.lower() for p in rel.parts]
+    if any(d in parts for d in ('pages', 'app', 'routes', 'views', 'screens')):
         return True
-    
-    # Filename indicators for pages
-    page_names = ['page', 'index', 'home', 'about', 'contact', 'blog', 
-                  'post', 'article', 'product', 'landing', 'layout']
-    
+    page_names = (
+        'page', 'index', 'home', 'about', 'contact', 'blog',
+        'post', 'article', 'product', 'landing', 'layout'
+    )
     if any(p in stem for p in page_names):
         return True
-    
-    # HTML files are usually pages
-    if file_path.suffix.lower() in ['.html', '.htm']:
-        return True
-    
-    return False
+    return file_path.suffix.lower() in {'.html', '.htm'}
 
 
 def find_pages(project_path: Path) -> list:
     """Find page files to check."""
-    patterns = ['**/*.html', '**/*.htm', '**/*.jsx', '**/*.tsx']
-    
-    files = []
-    for pattern in patterns:
-        for f in project_path.glob(pattern):
-            # Skip excluded directories
-            if any(skip in f.parts for skip in SKIP_DIRS):
-                continue
-            
-            # Check if it's likely a page
-            if is_page_file(f):
-                files.append(f)
-    
+    patterns = ('**/*.html', '**/*.htm', '**/*.jsx', '**/*.tsx')
+    files = [
+        f
+        for pat in patterns
+        for f in project_path.glob(pat)
+        if not any(skip in f.relative_to(project_path).parts for skip in SKIP_DIRS)
+        and is_page_file(f, project_path)
+    ]
     return files[:50]  # Limit to 50 files
 
 
@@ -147,6 +131,9 @@ def check_page(file_path: Path) -> dict:
 
 def main():
     project_path = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+    if not project_path.is_dir():
+        print(json.dumps({"script": "seo_checker", "error": f"Directory not found: {project_path}", "passed": False}))
+        sys.exit(2)
     
     print(f"\n{'='*60}")
     print(f"  SEO CHECKER - Search Engine Optimization Audit")

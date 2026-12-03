@@ -26,18 +26,21 @@ $cwdNorm = [System.IO.Path]::GetFullPath($cwd).TrimEnd('\', '/')
 $repoRoot = if ($gitTop -and ([System.IO.Path]::GetFullPath($gitTop).TrimEnd('\', '/') -ne $homeNorm -or $cwdNorm -eq $homeNorm)) { $gitTop } else { $cwd }
 
 # 1. Resolve Subagent Role & Profile (agents/ -> fallback subagents/, local -> plugin -> global)
+$pluginRoot = if ($env:PLUGIN_ROOT) { $env:PLUGIN_ROOT } else { Split-Path -Parent $PSScriptRoot }
 $candidates = @(
-    (Join-Path $repoRoot ".agents\agents\$SubagentName.md"),
-    (Join-Path $repoRoot ".agents\subagents\$SubagentName.md"),
-    (Join-Path $PSScriptRoot "..\agents\$SubagentName.md"),
-    (Join-Path $PSScriptRoot "..\subagents\$SubagentName.md")
+    (Join-Path $repoRoot ".agents/agents/$SubagentName.md"),
+    (Join-Path $repoRoot ".agents/subagents/$SubagentName.md"),
+    (Join-Path $pluginRoot "agents/$SubagentName.md"),
+    (Join-Path $pluginRoot "subagents/$SubagentName.md")
 )
 
 $subagentFile = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-if (-not $subagentFile) {
-    $globalMatch = Get-ChildItem -Path "$HOME\.gemini\config\plugins\*\agents\$SubagentName.md", "$HOME\.gemini\config\plugins\*\subagents\$SubagentName.md" -File -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($globalMatch) {
-        $subagentFile = $globalMatch.FullName
+$homeDir = if ($HOME) { $HOME } elseif ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
+if (-not $subagentFile -and $homeDir) {
+    $globalPlugins = Join-Path $homeDir ".gemini/config/plugins"
+    if (Test-Path $globalPlugins) {
+        $globalMatch = Get-ChildItem -Path (Join-Path $globalPlugins "*/agents/$SubagentName.md"), (Join-Path $globalPlugins "*/subagents/$SubagentName.md") -File -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($globalMatch) { $subagentFile = $globalMatch.FullName }
     }
 }
 

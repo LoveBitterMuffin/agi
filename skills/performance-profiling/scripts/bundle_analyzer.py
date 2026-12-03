@@ -5,9 +5,15 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 SKIP_DIRS = {"node_modules", ".git", ".agents", ".agent", ".venv", "venv"}
 BUILD_ROOTS = (".next/static", "dist", "build/static", "build/assets", "out/_next/static")

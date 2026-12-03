@@ -1,12 +1,6 @@
 ---
 name: figma-design
 description: "High-craft, anti-slop design system and UI engineering for Figma via figma-console MCP. Enforces optical hierarchy, multi-tier Auto Layout, multi-layer ambient elevation, semantic token locking, and multimodal visual verification."
-allowed-tools:
-  - read_file
-  - write_file
-  - edit_file
-  - run_command
-  - call_mcp_tool
 version: 1.0.0
 ---
 

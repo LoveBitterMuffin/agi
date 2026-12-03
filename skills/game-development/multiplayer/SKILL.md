@@ -1,7 +1,7 @@
 ---
 name: multiplayer
 description: Multiplayer game development principles. Architecture, networking, synchronization.
-allowed-tools: read_file, write_file, edit_file, run_command
+version: 1.0.0
 ---
 
 # Multiplayer Game Development

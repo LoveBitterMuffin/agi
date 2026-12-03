@@ -1,8 +1,6 @@
 ---
 name: api-patterns
 description: API design principles and decision-making. REST vs GraphQL vs tRPC selection, response formats, versioning, pagination.
-when_to_use: "When designing REST/GraphQL/tRPC APIs, defining response formats, versioning, pagination, or API authentication. NOT for UI/frontend work."
-allowed-tools: read_file, write_file, edit_file, run_command
 version: 1.0.0
 ---
 

@@ -3,7 +3,10 @@ __pycache__/
 *$py.class
 .pytest_cache/
 node_modules/
+.agents/
 scratch/
+scratch/logs/
+memory/taste-ledger.json
 *.zip
 .worktrees/
 harness_incidents.json

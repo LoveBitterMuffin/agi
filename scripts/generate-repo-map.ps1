@@ -35,7 +35,7 @@ if ($PSBoundParameters.ContainsKey("SourceDir")) {
     $explicitDir = if ([System.IO.Path]::IsPathRooted($SourceDir)) { $SourceDir } else { Join-Path $repoRoot $SourceDir }
     if (Test-Path $explicitDir) { $targetDirs += $explicitDir }
 } else {
-    foreach ($candidate in @("src", "handwriting_system/src", "app", "lib")) {
+    foreach ($candidate in @("src", "app", "lib")) {
         $candPath = Join-Path $repoRoot $candidate
         if (Test-Path $candPath) { $targetDirs += $candPath }
     }

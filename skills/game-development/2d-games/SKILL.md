@@ -1,7 +1,7 @@
 ---
 name: 2d-games
 description: 2D game development principles. Sprites, tilemaps, physics, camera.
-allowed-tools: read_file, write_file, edit_file, run_command
+version: 1.0.0
 ---
 
 # 2D Game Development

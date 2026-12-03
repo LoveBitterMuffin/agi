@@ -1,8 +1,18 @@
 # Map of Content (MOC)
 
+## Core Context & Logs
 - [Index.md](Index.md) - Primary memory registry and SemVer chapter table
+- [MEMORY.md](MEMORY.md) - L0 runtime memory entry index
+- [project-conventions.md](project-conventions.md) - Git workflow, branding scope, security & test harness rules
+- [tech-decisions.md](tech-decisions.md) - Architectural & SemVer technical decisions
+- [feedback-history.md](feedback-history.md) - Durable corrective feedback history
+- [user-preferences.md](user-preferences.md) - Durable user preferences
 - [ActiveSprintLog.md](logs/ActiveSprintLog.md) - Current sprint state and constraints
 - [CHANGELOG.md](logs/CHANGELOG.md) - Versioned milestone history
+- [HarnessUpdateReport.md](logs/HarnessUpdateReport.md) - Historical harness synchronization report
+- [RAW-2026-001_stress-test-audit.md](raw/vault/RAW-2026-001_stress-test-audit.md) - L1 baseline stress-test & documentation parity audit
+
+## Wiki Chapters (L2)
 - [000_overview.md](wiki/chapters/000_overview.md) - System overview and core contracts
 - [010_domain_design_colorimetry.md](wiki/chapters/010_domain_design_colorimetry.md) - OKLab/OKLCH colorimetry, APCA 0.98G contrast, and Bringhurst/Müller-Brockmann grid math
 - [011_domain_browser_rendering_inp.md](wiki/chapters/011_domain_browser_rendering_inp.md) - Chromium RenderingNG pipeline, WHATWG Event Loop, INP/LoAF latency model, and FSL prevention

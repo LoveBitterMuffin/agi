@@ -41,15 +41,16 @@ PAGE_SUFFIXES = {".html", ".htm", ".jsx", ".tsx"}
 ARTICLE_SEGMENTS = {"blog", "blogs", "article", "articles", "post", "posts", "news"}
 
 
-def _lower_parts(file_path: Path) -> list[str]:
-    return [part.lower() for part in file_path.parts]
+def _lower_parts(file_path: Path, project_path: Path | None = None) -> list[str]:
+    target = file_path.relative_to(project_path) if project_path else file_path
+    return [part.lower() for part in target.parts]
 
 
-def is_page_file(file_path: Path) -> bool:
+def is_page_file(file_path: Path, project_path: Path | None = None) -> bool:
     """Return True only for route entry points, not layouts or components."""
     if file_path.suffix.lower() not in PAGE_SUFFIXES:
         return False
-    parts = _lower_parts(file_path)
+    parts = _lower_parts(file_path, project_path)
     if any(part in SKIP_DIRS for part in parts):
         return False
     if file_path.suffix.lower() in {".html", ".htm"}:
@@ -77,12 +78,13 @@ def is_page_file(file_path: Path) -> bool:
 
 def find_web_pages(project_path: Path) -> list[Path]:
     """Find public-facing route source files deterministically."""
-    files = []
-    for suffix in PAGE_SUFFIXES:
-        for file_path in project_path.rglob(f"*{suffix}"):
-            if is_page_file(file_path):
-                files.append(file_path)
-    return sorted(set(files), key=lambda item: item.as_posix())[:100]
+    files = {
+        file_path
+        for suffix in PAGE_SUFFIXES
+        for file_path in project_path.rglob(f"*{suffix}")
+        if is_page_file(file_path, project_path)
+    }
+    return sorted(files, key=lambda item: item.as_posix())[:100]
 
 
 def _read_route_content(file_path: Path) -> str:
@@ -128,7 +130,7 @@ def check_page(file_path: Path, project_path: Path | None = None) -> dict:
     passed = []
     optional_points = 0
     lower_content = content.lower()
-    parts = set(_lower_parts(file_path))
+    parts = set(_lower_parts(file_path, project_path))
     is_article = bool(parts & ARTICLE_SEGMENTS)
     is_root_landing = file_path.parent.name.lower() == "app"
 

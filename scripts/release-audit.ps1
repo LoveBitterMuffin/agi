@@ -57,7 +57,8 @@ if ($srcChanges.Count -gt 0 -and $wikiChanges.Count -eq 0) {
 # 3. Run memory integrity check via PSScriptRoot and propagate exit code
 $auditMemScript = Join-Path $PSScriptRoot "audit-memory.ps1"
 if (Test-Path $auditMemScript) {
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $auditMemScript -RootDir $RootDir
+    $psBin = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell.exe" }
+    & $psBin -NoProfile -ExecutionPolicy Bypass -File $auditMemScript -RootDir $RootDir
     if ($LASTEXITCODE -ne 0) {
         Write-Host "[FAIL] audit-memory.ps1 failed with exit code $LASTEXITCODE" -ForegroundColor Red
         $driftFailures++

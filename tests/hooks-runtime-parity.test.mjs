@@ -107,7 +107,7 @@ test('AC-01: PostToolUse invoke_subagent extracts spawned ID from transcript and
 });
 
 test('AC-04 & AC-05: hooks.json structure and gate-lifecycle research subagent bypass', () => {
-  const hooks = JSON.parse(fs.readFileSync('C:/Users/Дмитрий/.gemini/config/plugins/antigravity-unified-core/hooks.json', 'utf8'));
+  const hooks = JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks.json'), 'utf8'));
   assert.ok(hooks.auc && hooks.auc.enabled === true);
   assert.equal(hooks.agi, undefined);
   const sec = hooks.auc;
@@ -115,11 +115,10 @@ test('AC-04 & AC-05: hooks.json structure and gate-lifecycle research subagent b
   assert.equal(postHooks.some((cmd) => cmd.includes('audit-restraint')), false);
 
   const preMatchers = sec.PreToolUse.map((p) => p.matcher);
-  assert.ok(preMatchers.includes('read_file'));
-  assert.ok(preMatchers.includes('view_file'));
-  assert.ok(preMatchers.includes('swarm'));
-  assert.ok(preMatchers.includes('send_message'));
-  for (const m of ['write_file', 'edit_file', 'create_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content']) {
+  for (const m of ['read_file', 'write_file', 'edit_file', 'run_command', 'invoke_subagent', 'swarm', 'send_message', 'ask_question', 'manage_task', 'call_mcp_tool']) {
+    assert.ok(preMatchers.includes(m), `Missing PreToolUse matcher: ${m}`);
+  }
+  for (const m of ['write_file', 'edit_file']) {
     const entry = sec.PreToolUse.find((p) => p.matcher === m);
     assert.ok(entry?.hooks?.some((h) => h.command.includes('audit-restraint.mjs')), `Missing audit-restraint.mjs on PreToolUse ${m}`);
   }

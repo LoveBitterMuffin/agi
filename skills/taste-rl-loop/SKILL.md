@@ -1,10 +1,7 @@
 ---
 name: taste-rl-loop
 description: Contextual RL taste calibration, anti-slop creativity verification, post-delivery ask_question reward polling, and persistent preference logging via record-taste.
-when_to_use: "Activated on UI/UX design, creative writing, copywriting, branding, visual layout, or editorial tasks requiring high aesthetic craft and iterative user taste alignment."
-allowed-tools: read_file, write_file, edit_file, run_command, ask_question
 version: 1.0.0
-priority: HIGH
 ---
 
 # Taste RL Loop & Anti-Slop Craft Protocol

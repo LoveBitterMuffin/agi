@@ -1,8 +1,6 @@
 ---
 name: design-spec
 description: How to author a DESIGN.md file — the machine-readable W3C DTCG 3-tier design-token + OKLCH + human-rationale format that must exist before any UI is built. Covers primitive/semantic/component tiers, OKLCH + APCA/WCAG contrast, typography, layout, motion, and canonical section order.
-when_to_use: "BEFORE writing any UI code (web or mobile). Read when creating or updating a project's DESIGN.md, defining W3C DTCG + OKLCH design tokens, or when a UI task needs a design source-of-truth. Pair with frontend-design (marketing/editorial web), enterprise-ui (dashboards/grids/workflows), or mobile-design (mobile)."
-allowed-tools: read_file, write_file, edit_file, run_command
 version: 1.1.0
 ---
 

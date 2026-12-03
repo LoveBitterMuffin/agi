@@ -1,8 +1,6 @@
 ---
 name: powershell-windows
 description: PowerShell Windows patterns. Critical pitfalls, operator syntax, error handling.
-when_to_use: "When working on Windows systems, writing PowerShell scripts, or using Windows-specific commands. NOT for macOS/Linux."
-allowed-tools: read_file, write_file, edit_file, run_command
 version: 1.0.0
 ---
 

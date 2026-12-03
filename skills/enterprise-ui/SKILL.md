@@ -1,8 +1,6 @@
 ---
 name: enterprise-ui
 description: Production architecture for dashboards, enterprise data grids, multi-step product workflows, forms, modals/drawers, and design-system governance. Enforces 8+ state Harel Statecharts, i18n/RTL resilience, virtualization, focus recovery, anti-dark-pattern privacy, and DOM/a11y verification.
-when_to_use: "When building dashboards, admin panels, data tables/grids, multi-step forms/wizards, modals/drawers, or design-system component libraries. Pair with design-spec for W3C DTCG + OKLCH token contracts; use frontend-design for marketing and landing pages."
-allowed-tools: read_file, write_file, edit_file, run_command
 version: 1.0.0
 ---
 

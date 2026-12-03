@@ -1,157 +1,137 @@
 #!/usr/bin/env python3
-"""
-Auto Preview - AG Kit
-==============================
-Manages (start/stop/status) the local development server for previewing the application.
+"""Auto Preview - AUC: manages local development preview server (start/stop/status)."""
+from __future__ import annotations
 
-Usage:
-    python .agents/scripts/auto_preview.py start [port]
-    python .agents/scripts/auto_preview.py stop
-    python .agents/scripts/auto_preview.py status
-"""
-
-import os
-import sys
-import time
-import json
-import signal
 import argparse
+import json
+import os
+import shutil
+import signal
 import subprocess
+import sys
 from pathlib import Path
 
-# Detect agent directory name dynamically
-AGENT_DIR = Path(".agents") if Path(".agents").exists() else Path(".agents")
+AGENT_DIR = Path(".agents")
 PID_FILE = AGENT_DIR / "preview.pid"
 LOG_FILE = AGENT_DIR / "preview.log"
+META_FILE = AGENT_DIR / "preview.json"
 
-def get_project_root():
-    return Path(".").resolve()
 
-def is_running(pid):
+def _configure_stdio() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
+def is_running(pid: int) -> bool:
     try:
         os.kill(pid, 0)
         return True
     except OSError:
         return False
 
-def get_start_command(root):
+
+def get_start_command(root: Path) -> list[str] | None:
     pkg_file = root / "package.json"
-    if not pkg_file.exists():
+    if not pkg_file.is_file():
         return None
-    
-    with open(pkg_file, 'r') as f:
-        data = json.load(f)
-    
-    scripts = data.get("scripts", {})
+    scripts = json.loads(pkg_file.read_text(encoding="utf-8")).get("scripts", {})
     if "dev" in scripts:
         return ["npm", "run", "dev"]
-    elif "start" in scripts:
-        return ["npm", "start"]
-    return None
+    return ["npm", "start"] if "start" in scripts else None
 
-def start_server(port=3000):
-    if PID_FILE.exists():
-        try:
-            pid = int(PID_FILE.read_text().strip())
-            if is_running(pid):
-                print(f"⚠️  Preview already running (PID: {pid})")
-                return
-        except:
-            pass # Invalid PID file
 
-    root = get_project_root()
+def _read_running_pid() -> int | None:
+    if not PID_FILE.is_file():
+        return None
+    try:
+        pid = int(PID_FILE.read_text(encoding="utf-8").strip())
+        return pid if is_running(pid) else None
+    except (OSError, ValueError):
+        return None
+
+
+def start_server(port: int, base_url: str | None = None) -> None:
+    existing_pid = _read_running_pid()
+    if existing_pid is not None:
+        print(f"Preview already running (PID: {existing_pid})")
+        return
+
+    root = Path(".").resolve()
     cmd = get_start_command(root)
-    
     if not cmd:
-        print("❌ No 'dev' or 'start' script found in package.json")
+        print("Error: No 'dev' or 'start' script found in package.json", file=sys.stderr)
         sys.exit(1)
-    
-    # Add port env var if needed (simple heuristic)
-    env = os.environ.copy()
-    env["PORT"] = str(port)
-    
-    print(f"🚀 Starting preview on port {port}...")
-    
+
+    env = {**os.environ, "PORT": str(port)}
+    url = base_url or f"http://localhost:{port}"
     exec_cmd = cmd
     if sys.platform == "win32":
         sh_cmd = shutil.which(cmd[0]) or cmd[0]
-        if sh_cmd.lower().endswith((".cmd", ".bat")):
-            exec_cmd = ["cmd.exe", "/d", "/c", sh_cmd] + cmd[1:]
-        else:
-            exec_cmd = [sh_cmd] + cmd[1:]
+        exec_cmd = ["cmd.exe", "/d", "/c", sh_cmd, *cmd[1:]] if sh_cmd.lower().endswith((".cmd", ".bat")) else [sh_cmd, *cmd[1:]]
 
-    with open(LOG_FILE, "w") as log:
-        process = subprocess.Popen(
-            exec_cmd,
-            cwd=str(root),
-            stdout=log,
-            stderr=log,
-            env=env,
-            shell=False
-        )
-    
-    PID_FILE.write_text(str(process.pid))
-    print(f"✅ Preview started! (PID: {process.pid})")
-    print(f"   Logs: {LOG_FILE}")
-    print(f"   URL: http://localhost:{port}")
+    AGENT_DIR.mkdir(parents=True, exist_ok=True)
+    with LOG_FILE.open("w", encoding="utf-8") as log:
+        proc = subprocess.Popen(exec_cmd, cwd=str(root), stdout=log, stderr=log, env=env, shell=False)
 
-def stop_server():
-    if not PID_FILE.exists():
-        print("ℹ️  No preview server found.")
+    PID_FILE.write_text(str(proc.pid), encoding="utf-8")
+    META_FILE.write_text(json.dumps({"pid": proc.pid, "port": port, "url": url}), encoding="utf-8")
+    print(f"Preview started (PID: {proc.pid})\nLogs: {LOG_FILE}\nURL: {url}")
+
+
+def stop_server() -> None:
+    if not PID_FILE.is_file():
+        print("No preview server found.")
         return
-
     try:
-        pid = int(PID_FILE.read_text().strip())
-        if is_running(pid):
-            # Try gentle kill first
-            os.kill(pid, signal.SIGTERM) if sys.platform != 'win32' else subprocess.call(['taskkill', '/F', '/T', '/PID', str(pid)])
-            print(f"🛑 Preview stopped (PID: {pid})")
+        pid = int(PID_FILE.read_text(encoding="utf-8").strip())
+        if not is_running(pid):
+            print("Process was not running.")
+        elif sys.platform != "win32":
+            os.kill(pid, signal.SIGTERM)
+            print(f"Preview stopped (PID: {pid})")
         else:
-            print("ℹ️  Process was not running.")
-    except Exception as e:
-        print(f"❌ Error stopping server: {e}")
+            subprocess.call(["taskkill", "/F", "/T", "/PID", str(pid)])
+            print(f"Preview stopped (PID: {pid})")
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        print(f"Error stopping server: {exc}", file=sys.stderr)
     finally:
-        if PID_FILE.exists():
-            PID_FILE.unlink()
+        PID_FILE.unlink(missing_ok=True)
+        META_FILE.unlink(missing_ok=True)
 
-def status_server():
-    running = False
-    pid = None
-    url = "Unknown"
-    
-    if PID_FILE.exists():
+
+def status_server(default_port: int, default_url: str | None = None) -> None:
+    pid = _read_running_pid()
+    url = default_url or f"http://localhost:{default_port}"
+    if META_FILE.is_file():
         try:
-            pid = int(PID_FILE.read_text().strip())
-            if is_running(pid):
-                running = True
-                # Heuristic for URL, strictly we should save it
-                url = "http://localhost:3000" 
-        except:
+            url = str(json.loads(META_FILE.read_text(encoding="utf-8")).get("url") or url)
+        except (OSError, ValueError):
             pass
-            
-    print("\n=== Preview Status ===")
-    if running:
-        print(f"✅ Status: Running")
-        print(f"🔢 PID: {pid}")
-        print(f"🌐 URL: {url} (Likely)")
-        print(f"📝 Logs: {LOG_FILE}")
-    else:
-        print("⚪ Status: Stopped")
-    print("===================\n")
 
-def main():
-    parser = argparse.ArgumentParser()
+    print("\n=== Preview Status ===")
+    if pid is not None:
+        print(f"Status: Running\nPID: {pid}\nURL: {url}\nLogs: {LOG_FILE}")
+    else:
+        print("Status: Stopped")
+    print("======================\n")
+
+
+def main() -> None:
+    _configure_stdio()
+    default_port = int(os.environ.get("PORT", "3000"))
+    parser = argparse.ArgumentParser(description="AUC Auto Preview Server Manager")
     parser.add_argument("action", choices=["start", "stop", "status"])
-    parser.add_argument("port", nargs="?", default="3000")
-    
+    parser.add_argument("port", nargs="?", type=int, default=default_port)
+    parser.add_argument("--url", default=os.environ.get("PREVIEW_URL"), help="Explicit preview URL")
     args = parser.parse_args()
-    
     if args.action == "start":
-        start_server(int(args.port))
+        start_server(args.port, args.url)
     elif args.action == "stop":
         stop_server()
-    elif args.action == "status":
-        status_server()
+    else:
+        status_server(args.port, args.url)
+
 
 if __name__ == "__main__":
     main()

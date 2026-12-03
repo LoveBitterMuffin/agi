@@ -22,12 +22,13 @@ $cwdNorm = [System.IO.Path]::GetFullPath($cwd).TrimEnd('\', '/')
 $repoRoot = if ($gitTop -and ([System.IO.Path]::GetFullPath($gitTop).TrimEnd('\', '/') -ne $homeNorm -or $cwdNorm -eq $homeNorm)) { $gitTop } else { $cwd }
 
 $isPluginTree = (Test-Path (Join-Path $repoRoot "plugin.json")) -and (Test-Path (Join-Path $repoRoot "hooks.json")) -and -not (Test-Path (Join-Path $repoRoot ".agents"))
+$homeDir = if ($HOME) { $HOME } elseif ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
 if ($env:ANTIGRAVITY_SHIELD_DIR) {
     $scratchLogsDir = [System.IO.Path]::GetFullPath($env:ANTIGRAVITY_SHIELD_DIR)
 } elseif ($isPluginTree) {
-    $scratchLogsDir = Join-Path $HOME ".gemini\antigravity\scratch\logs"
+    $scratchLogsDir = if ($homeDir) { Join-Path $homeDir ".gemini/antigravity/scratch/logs" } else { Join-Path ([System.IO.Path]::GetTempPath()) "auc-scratch-logs" }
 } else {
-    $scratchLogsDir = Join-Path $repoRoot "scratch\logs"
+    $scratchLogsDir = Join-Path $repoRoot "scratch/logs"
 }
 if (-not (Test-Path $scratchLogsDir)) {
     New-Item -ItemType Directory -Path $scratchLogsDir -Force | Out-Null
@@ -41,8 +42,13 @@ $sw = [System.Diagnostics.Stopwatch]::StartNew()
 
 # Execute command via ProcessStartInfo (avoids cmd /c quote stripping with spaces in paths/commands)
 $psi = [System.Diagnostics.ProcessStartInfo]::new()
-$psi.FileName = if ($env:ComSpec) { $env:ComSpec } else { "cmd.exe" }
-$psi.Arguments = "/d /s /c `"$CommandLine`""
+if ($env:ComSpec -or ($env:OS -eq "Windows_NT")) {
+    $psi.FileName = if ($env:ComSpec) { $env:ComSpec } else { "cmd.exe" }
+    $psi.Arguments = "/d /s /c `"$CommandLine`""
+} else {
+    $psi.FileName = "/bin/sh"
+    $psi.Arguments = "-c `"$($CommandLine.Replace('"', '\"'))`""
+}
 $psi.WorkingDirectory = (Get-Location).Path
 $psi.UseShellExecute = $false
 $psi.RedirectStandardOutput = $true

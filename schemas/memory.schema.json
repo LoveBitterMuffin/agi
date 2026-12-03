@@ -1,13 +1,27 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ag-kit.local/schemas/memory.schema.json",
-  "title": "AG Kit Memory Topic",
+  "$id": "https://auc.local/schemas/memory.schema.json",
+  "title": "AUC Memory Chapter & Topic Frontmatter",
   "type": "object",
-  "required": ["type", "created", "updated"],
-  "properties": {
-    "type": {"enum": ["user", "feedback", "project", "reference"]},
-    "created": {"type": "string", "format": "date"},
-    "updated": {"type": "string", "format": "date"}
-  },
-  "additionalProperties": false
+  "oneOf": [
+    {
+      "required": ["chapter_id", "version", "status", "updated"],
+      "properties": {
+        "chapter_id": {"type": "string", "pattern": "^CH-[0-9]+$"},
+        "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+        "status": {"enum": ["active", "draft", "deprecated", "archived"]},
+        "updated": {"type": "string", "format": "date"}
+      },
+      "additionalProperties": false
+    },
+    {
+      "required": ["type", "created", "updated"],
+      "properties": {
+        "type": {"enum": ["user", "feedback", "project", "reference"]},
+        "created": {"type": "string", "format": "date"},
+        "updated": {"type": "string", "format": "date"}
+      },
+      "additionalProperties": false
+    }
+  ]
 }

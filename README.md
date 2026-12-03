@@ -5,22 +5,21 @@
 # 🧠 AUC — Antigravity Unified Core
 ### Autonomous Full-Cycle SDLC & Intelligence Core for Google Antigravity
 
-[![Version](https://img.shields.io/badge/version-1.6.1-blue.svg?style=for-the-badge)](plugin.json)
-[![Tests](https://img.shields.io/badge/tests-74%20passed-brightgreen.svg?style=for-the-badge)](tests/)
-[![Architecture](https://img.shields.io/badge/architecture-Carpati%20L0%2FL1%2FL2-8A2BE2.svg?style=for-the-badge)](memory/)
-[![CI/CD](https://img.shields.io/badge/CI%2FCD-Universal%20Harness%C2%B2-orange.svg?style=for-the-badge)](harness/)
+[![Version](https://img.shields.io/badge/version-1.7.0-blue.svg?style=for-the-badge)](plugin.json)
+[![Architecture](https://img.shields.io/badge/architecture-Carpati%203--Tier%20L0%2FL1%2FL2-8A2BE2.svg?style=for-the-badge)](memory/)
+[![CI/CD](https://img.shields.io/badge/CI%2FCD-Cross--Platform%20Harness%C2%B2-orange.svg?style=for-the-badge)](harness/)
 [![Security](https://img.shields.io/badge/security-Base64%20%2B%20Eval%20Hardened-red.svg?style=for-the-badge)](hooks/command-guard.mjs)
 
 <p align="center">
   <b>Продвинутая операционная среда разработки программного обеспечения полного цикла для Google Antigravity.</b><br>
-  Трёхуровневая память Carpati, двухконтурная система гейтов, 24 специализированных субагента, протокол сдержанности Ponytail и автономный 4-стадийный харнесс.
+  Трёхуровневая память Carpati (L0/L1/L2), двухконтурная система гейтов, 24 специализированных субагента, объединённые навыки, протокол сдержанности Ponytail и кроссплатформенный 4-стадийный харнесс.
 </p>
 
 [Ключевые возможности](#-ключевые-возможности) •
 [Архитектура](#-архитектура-экосистемы) •
 [24 Специалиста](#-ростер-24-sdlc-специалистов) •
 [Установка](#-установка-и-быстрый-старт) •
-[Релиз 1.6.1](#-что-нового-в-версии-161)
+[Релиз 1.7.0](#-что-нового-в-версии-170)
 
 ---
 
@@ -28,20 +27,20 @@
 
 ## 🌟 Ключевые возможности
 
-* **🧠 Трёхуровневая память Carpati (L0 / L1 / L2):**
+* **🧠 Трёхуровневая память Carpati (3-Tier L0 / L1 / L2):**
   * `L0 Runtime Working Cache`: сверхкомпактный контекст ($\le 35$ строк), исключающий насыщение токенов.
-  * `Layer 1 (Raw Vault)`: неизменяемый архив ТЗ, дампов и логов с точечной адресацией строк (`lines X-Y`).
-  * `Layer 2 (Compiled Wiki)`: база знаний архитектурных решений с семантическим версионированием SemVer.
+  * `L1 (Raw Vault)`: неизменяемый архив ТЗ, дампов и логов с точечной адресацией строк (`lines X-Y`).
+  * `L2 (Compiled Wiki)`: база знаний архитектурных решений с семантическим версионированием SemVer.
 * **🚦 Двухконтурная модель согласования (Gates 0–3):**
   * `Gate 0`: предварительное согласование архитектурных развилок через интерактивный выбор до генерации кода.
   * `Gate 1`: строгое правило *«Нет ТЗ с критериями AC-01..AC-xx — нет изменений в коде»*.
   * `Gate 2 & 3`: промежуточные контрольные точки и приёмка только при наличии таблицы доказательств верификации.
-* **⚡ Безлимитный режим оркестрации (v1.6.0):**
-  * Поддержка непрерывных цепочек вызовов через `ANTIGRAVITY_MAX_CHAIN_CALLS=unlimited`.
+* **⚡ Гибкий лимит цепочек оркестрации:**
+  * Лимит по умолчанию — `5` последовательных вызовов Lead-потока; `ANTIGRAVITY_MAX_CHAIN_CALLS=unlimited` снимает ограничение для автономных сценариев.
 * **🛡️ Усиленная безопасность ядра (Security Hardening):**
-  * Автоматический перехват деструктивных команд файловой системы, PowerShell Base64 и инлайн-скриптов.
-* **🧪 Универсальный тестовый харнесс (Universal Harness²):**
-  * Автоопределение тестовых сьютов для Node.js/TypeScript, Python, Rust и Go с экранированием логов.
+  * Автоматический перехват деструктивных команд файловой системы, вложенных оболочек, PowerShell UTF-16LE Base64 и инлайн-скриптов.
+* **🧪 Кроссплатформенный тестовый харнесс (`harness/run-harness.mjs`):**
+  * Единый Node.js раннер (плюс `.ps1` обёртка для совместимости) с автоопределением стеков Node.js/TypeScript, Python, Rust и Go и экранированием логов.
 * **✂️ Инженерная сдержанность Ponytail & Микромодульность:**
   * Лестница сдержанности из 7 ступеней; лимиты: файлы $\le 150$ строк, функции $\le 30$ строк.
 
@@ -93,7 +92,7 @@
 
 | Домен | Роли субагентов | Профиль компетенций |
 | :--- | :--- | :--- |
-| **🎨 UI/UX & Frontend** | `sub_agent_color_stylist`, `sub_agent_ux_stylist`, `sub_agent_ui_stylist`, `sub_agent_coder` | 8pt сетка, типографика, WCAG/APCA контраст, React/Tailwind, headless browser верстка. |
+| **🎨 UI/UX & Frontend** | `sub-agent-color-stylist`, `sub-agent-ux-stylist`, `sub-agent-ui-stylist`, `sub-agent-coder` | 8pt сетка, типографика, WCAG/APCA контраст, React/Tailwind, headless browser верстка. |
 | **⚙️ Core Engineering** | `orchestrator`, `backend-specialist`, `frontend-specialist`, `database-architect`, `mobile-developer`, `game-developer`, `devops-engineer`, `performance-optimizer` | Высоконагруженные API, микросервисы, стейт, схемы SQL миграций, мобильные стеки, CI/CD, Core Web Vitals. |
 | **🛡️ QA, Security & Resilience** | `security-auditor`, `penetration-tester`, `qa-automation-engineer`, `test-engineer`, `debugger`, `code-archaeologist` | OWASP 2025, фаззинг, Playwright E2E сьюты, TDD-конвейеры, анализ дампов ошибок, рефакторинг монолитов. |
 | **📋 Product & Intelligence** | `product-manager`, `product-owner`, `project-planner`, `documentation-writer`, `explorer-agent`, `seo-specialist` | Декомпозиция историй, приоритизация MVP, WBS-графы, безопасное исследование репозиториев, GEO/SEO. |
@@ -104,31 +103,24 @@
 
 ### Способ 1: Установка в профиль Antigravity (Рекомендуется)
 ```powershell
-git clone https://github.com/LoveBitterMuffin/antigravity-unified-core.git "$env:USERPROFILE\.gemini\config\plugins\antigravity-unified-core"
+git clone https://github.com/LoveBitterMuffin/auc.git "$env:USERPROFILE\.gemini\config\plugins\antigravity-unified-core"
 ```
 
-### Способ 2: Запуск проверочного набора тестов
+### Способ 2: Запуск проверочного набора тестов и харнесса
 ```powershell
 cd "$env:USERPROFILE\.gemini\config\plugins\antigravity-unified-core"
 node --test tests/*.test.mjs
+node harness/run-harness.mjs
 ```
-*(Ожидаемый результат: 74 tests passed, 0 failures).*
 
 ---
 
-## 📦 Что нового в версии 1.6.1
+## 📦 Что нового в версии 1.7.0
 
-* 🧪 **Runtime UI & Locale Audit (`SPEC-2026-003`):** аудит UI/RU-локали в `scripts/audit-code.ps1`, пост-обработка `hooks/harness-post-tool.mjs` и CLI-сниппет `scripts/dom-audit-snippet.mjs --print`.
-* 🧱 **Design Systems & Taste Canon (`SPEC-2026-002`):** главы `CH-019` (`019_domain_design_systems_enterprise.md`), `CH-098` (`098_taste_canon.md`), протокол `06-taste-epistemic-protocol.md` и `data/taste-canon.json` v1.1.0.
-* 🛡️ **Runtime Parity & Hook Isolation (`SPEC-2026-001`):** оптимизация бюджета `rules/*.md` и `skills/*/SKILL.md`, жёсткая изоляция воркспейса в хуках, очистка дублей `scripts/data/**` и `scripts/hook-*.ps1`.
-
-* 🎨 **Ребрендинг AUC:** официальный переход на **AUC (Antigravity Unified Core)** с новым вектором `assets/logo.svg`.
-* 🤖 **Автодетекция субагентов (AC-01):** парсинг транскриптов и изоляция субагентов от Lead-сессий.
-* 🧹 **Чистый контекст (AC-02):** переход на `systemMessage` и дедупликация напоминаний (0 спама в истории).
-* 🔍 **Надёжный парсинг (AC-03):** очистка экранированных кавычек в путях транскрипта и фильтрация отрицаний в спеках.
-* ⚡ **Неблокирующий PostToolUse (AC-04):** вынос `audit-restraint` из синхронных хуков вызова инструментов.
-* 🚦 **Исправление логики гейтов (AC-05):** допуск `research`-субагентов до Gate 0 и учёт `read_file`/`view_file`.
-* 📊 **Расширенный тестовый пакет:** 74 автотеста Node.js (100% green), 17 тестов Python Toolkit, 150 тестов Engine, 70 навыков и 24 агента.
+* 🔐 **Security & Runtime Hardening (`SPEC-2026-004`):** усилены `hooks/command-guard.mjs` (декодирование вложенных оболочек и UTF-16LE Base64), атомарные блокировки состояния (`hooks/fs-atomic.mjs`) и изоляция субагентов.
+* 🧭 **Выравнивание с Antigravity & Unified Skills:** обновлён `plugin.json` (`$schema`, `license`, `keywords`, репозиторий `LoveBitterMuffin/auc`), унифицированы `rules/**`, переведены UI/UX-агенты в kebab-case (`sub-agent-*`) и оптимизированы объединённые навыки (`skills/`).
+* 🧪 **Кроссплатформенный харнесс (`harness/run-harness.mjs`):** единый 4-стадийный Node.js раннер (с `.ps1` обёрткой) и 3-уровневая память Carpati (`L0/L1/L2`) с инвариантом `[LRN-2026-001]`.
+* 🧱 **Design Systems & Taste Canon (`SPEC-2026-002`, `SPEC-2026-003`):** главы `CH-019`, `CH-098`, протокол `06-taste-epistemic-protocol.md`, `data/taste-canon.json` и аудит UI/RU-локали.
 
 ---
 

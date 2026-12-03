@@ -95,7 +95,8 @@ switch ($Action) {
         if (Test-Path $harnessScript) {
             Push-Location $targetPath
             try {
-                & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $harnessScript
+                $psBin = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell.exe" }
+                & $psBin -NoProfile -ExecutionPolicy Bypass -File $harnessScript
                 $harnessExit = $LASTEXITCODE
             } finally {
                 Pop-Location

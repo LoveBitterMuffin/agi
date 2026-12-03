@@ -1,10 +1,7 @@
 ---
 name: harness2-learning
 description: Google Research Harness² Propose-Probe-Compose methodology for recursive error-driven learning and scaffolding evolution into 099_learnings.md.
-when_to_use: "Activated immediately upon test failure, compiler error, runtime exception, or reviewer rejection during subagent execution."
-allowed-tools: read_file, write_file, edit_file, run_command
 version: 1.0.0
-priority: CRITICAL
 ---
 
 # Harness² Error-Driven Self-Learning Protocol
@@ -75,5 +72,5 @@ When the 4-stage harness detects:
 
 The agent activates `--SelfHeal`:
 - Automatically recalculates SemVer based on commit diff.
-- Runs auto-formatting and pointer repair via `.agents/scripts/self-heal.ps1`.
+- Runs auto-formatting and pointer repair via `scripts/self-heal.ps1` (or workspace `.agents/scripts/self-heal.ps1`).
 - If self-healing succeeds within 2 retries, execution continues. If unresolvable, escalates to the user via Gate 1.X.

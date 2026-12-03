@@ -37,11 +37,11 @@ function Audit-CoreFeatures {
     $p3 = Test-FilePattern (Join-Path $Plugin "hooks\tool-chain-state.mjs") "ANTIGRAVITY_MAX_CHAIN_CALLS"
     $list += New-FeatureResult "FEAT-03" "Unlimited Orchestration" $p3 "ANTIGRAVITY_MAX_CHAIN_CALLS=unlimited supported" "Missing unlimited support"
 
-    $p4 = (Test-FilePattern (Join-Path $Plugin "hooks\command-guard.mjs") "encodedcommand") -and (Test-FilePattern (Join-Path $Plugin "hooks\command-guard.mjs") "inline-script-root-delete")
-    $list += New-FeatureResult "FEAT-04" "Security Hardening" $p4 "command-guard.mjs blocks Base64 PS and eval" "Missing command guard checks"
+    $p4 = (Test-FilePattern (Join-Path $Plugin "hooks\command-unwrap.mjs") "encodedcommand") -and (Test-FilePattern (Join-Path $Plugin "hooks\command-guard.mjs") "inline-script-root-delete")
+    $list += New-FeatureResult "FEAT-04" "Security Hardening" $p4 "command-guard + command-unwrap block Base64 PS and eval" "Missing command guard checks"
 
-    $p5 = (Test-FilePattern (Join-Path $Plugin "harness\run-harness.ps1") "cargo test") -and (Test-FilePattern (Join-Path $Plugin "harness\run-harness.ps1") "go test")
-    $list += New-FeatureResult "FEAT-05" "Universal Multi-Stack Harness" $p5 "run-harness.ps1 detects Node, Pytest, Rust, Go" "Missing multi-stack runner"
+    $p5 = (Test-Path (Join-Path $Plugin "harness\run-harness.mjs")) -and (Test-FilePattern (Join-Path $Plugin "harness\detectors.mjs") "cargo test") -and (Test-FilePattern (Join-Path $Plugin "harness\detectors.mjs") "go test")
+    $list += New-FeatureResult "FEAT-05" "Universal Multi-Stack Harness" $p5 "run-harness.mjs detects Node, Pytest, Rust, Go" "Missing multi-stack runner"
 
     $p6 = (Test-Path (Join-Path $Plugin "scripts\audit-restraint.ps1")) -and (Test-FilePattern (Join-Path $Plugin "scripts\audit-code.ps1") "150")
     $list += New-FeatureResult "FEAT-06" "Ponytail Restraint Protocol" $p6 "audit-restraint.ps1 and 150L limit in audit-code.ps1" "Missing restraint checks"
@@ -52,7 +52,7 @@ function Audit-SwarmFeatures {
     param([string]$Plugin)
     $list = @()
     $agentCount = (Get-ChildItem -Path (Join-Path $Plugin "agents") -Filter "*.md" -ErrorAction SilentlyContinue).Count
-    $list += New-FeatureResult "FEAT-07" "24 SDLC Specialist Agents" ($agentCount -eq 24) "All 24 specialist agents validated in agents/" "Found $agentCount agents instead of 24"
+    $list += New-FeatureResult "FEAT-07" "24 SDLC Specialist Agents" ($agentCount -ge 24) "All $agentCount specialist agents validated in agents/" "Found $agentCount agents (< 24)"
 
     $p8 = (Test-Path (Join-Path $Plugin "scripts\record-learning.ps1")) -and (Test-Path (Join-Path $Plugin "scripts\self-heal.ps1"))
     $list += New-FeatureResult "FEAT-08" "Harness2 Self-Learning" $p8 "record-learning.ps1 and self-heal.ps1 operational" "Missing learning scripts"

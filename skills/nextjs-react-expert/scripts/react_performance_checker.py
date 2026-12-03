@@ -7,12 +7,53 @@ Based on Vercel Engineering best practices
 
 import os
 import re
+import sys
 from pathlib import Path
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 SKIP_DIRS = {
     ".git", ".next", ".agents", "node_modules", "dist", "build",
     "coverage", "out", ".turbo", ".cache", "vendor",
 }
+
+
+def _unique_paths(candidates) -> list[Path]:
+    seen, result = set(), []
+    for filepath in candidates:
+        resolved = filepath.resolve()
+        if resolved not in seen:
+            seen.add(resolved)
+            result.append(filepath)
+    return result
+
+
+def _collect_matches(checker, extensions: list, bucket: list, severity: str, issue: str, fix: str, section: str, predicate) -> None:
+    for filepath in checker._iter_files(extensions):
+        content = checker._read_cached(filepath)
+        if content and predicate(content):
+            bucket.append({'file': str(filepath.relative_to(checker.project_path)), 'type': severity, 'issue': issue, 'fix': fix, 'section': section})
+
+
+def _find_static_importers(checker, ts_contents: list) -> None:
+    for filepath, content in ts_contents:
+        if len(content) <= 10000:
+            continue
+        stem = filepath.stem
+        matches = [
+            cf for cf, cc in ts_contents
+            if cf != filepath and (f"import {stem}" in cc or f"import {{ {stem}" in cc) and 'dynamic(' not in cc
+        ]
+        if not matches:
+            continue
+        checker.warnings.append({
+            'file': str(matches[0].relative_to(checker.project_path)),
+            'type': 'CRITICAL', 'issue': f'Large component {stem} imported statically',
+            'fix': 'Use dynamic() for code splitting', 'section': '2-bundle-bundle-size-optimization.md',
+        })
 
 
 class PerformanceChecker:
@@ -22,6 +63,18 @@ class PerformanceChecker:
         self.warnings = []
         self.passed = []
         self.scan_roots = self._discover_scan_roots()
+        self._file_cache: dict[Path, str] = {}
+
+    def _read_cached(self, filepath: Path) -> str | None:
+        if filepath in self._file_cache:
+            return self._file_cache[filepath]
+        try:
+            text = filepath.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            sys.stderr.write(f"[WARN] Could not read {filepath}: {exc}\n")
+            return None
+        self._file_cache[filepath] = text
+        return text
 
     def _discover_scan_roots(self):
         """Prefer actual React source roots over generated or unrelated files."""
@@ -41,170 +94,68 @@ class PerformanceChecker:
         return candidates or [self.project_path]
 
     def _iter_files(self, extensions):
-        """Yield project files matching the given extensions.
-
-        pathlib.rglob does NOT support brace expansion ('*.{ts,tsx}' matches
-        nothing), so we iterate per-extension explicitly.
-        """
-        seen = set()
-        for root in self.scan_roots:
-            for ext in extensions:
-                for filepath in root.rglob(f"*.{ext}"):
-                    if any(part in SKIP_DIRS for part in filepath.parts):
-                        continue
-                    resolved = filepath.resolve()
-                    if resolved in seen:
-                        continue
-                    seen.add(resolved)
-                    yield filepath
+        """Yield project files matching the given extensions."""
+        candidates = (
+            p for root in self.scan_roots for ext in extensions for p in root.rglob(f"*.{ext}")
+            if not any(part in SKIP_DIRS for part in p.relative_to(self.project_path).parts)
+        )
+        return _unique_paths(candidates)
 
     def check_waterfalls(self):
         """Check for sequential await patterns (Section 1)"""
         print("\n[*] Checking for waterfalls (sequential awaits)...")
-
-        for filepath in self._iter_files(['ts', 'tsx', 'js', 'jsx']):
-
-            try:
-                content = filepath.read_text(encoding='utf-8')
-
-                # Pattern: multiple awaits in sequence without Promise.all
-                sequential_awaits = re.findall(r'await\s+\w+.*?\n\s*await\s+\w+', content)
-
-                if sequential_awaits:
-                    self.issues.append({
-                        'file': str(filepath.relative_to(self.project_path)),
-                        'type': 'CRITICAL',
-                        'issue': 'Sequential awaits detected (waterfall)',
-                        'fix': 'Use Promise.all() for parallel fetching',
-                        'section': '1-async-eliminating-waterfalls.md'
-                    })
-            except Exception as e:
-                continue
+        _collect_matches(
+            self, ['ts', 'tsx', 'js', 'jsx'], self.issues, 'CRITICAL',
+            'Sequential awaits detected (waterfall)', 'Use Promise.all() for parallel fetching',
+            '1-async-eliminating-waterfalls.md',
+            lambda c: bool(re.findall(r'await\s+\w+.*?\n\s*await\s+\w+', c)),
+        )
 
     def check_barrel_imports(self):
         """Check for barrel imports (Section 2)"""
         print("[*] Checking for barrel imports...")
-
-        for filepath in self._iter_files(['ts', 'tsx', 'js', 'jsx']):
-
-            try:
-                content = filepath.read_text(encoding='utf-8')
-
-                # Only explicit /index imports are treated as barrels. Extensionless
-                # relative imports are normal in TypeScript and are not evidence of a barrel.
-                barrel_imports = re.findall(
-                    r"import[^;\n]*from\s+['\"](?:@/|\.{1,2}/)[^'\"]*/index['\"]",
-                    content,
-                )
-
-                if barrel_imports:
-                    self.warnings.append({
-                        'file': str(filepath.relative_to(self.project_path)),
-                        'type': 'CRITICAL',
-                        'issue': 'Potential barrel imports detected',
-                        'fix': 'Import directly from specific files',
-                        'section': '2-bundle-bundle-size-optimization.md'
-                    })
-            except Exception as e:
-                continue
+        _collect_matches(
+            self, ['ts', 'tsx', 'js', 'jsx'], self.warnings, 'CRITICAL',
+            'Potential barrel imports detected', 'Import directly from specific files',
+            '2-bundle-bundle-size-optimization.md',
+            lambda c: bool(re.findall(r"import[^;\n]*from\s+['\"](?:@/|\.{1,2}/)[^'\"]*/index['\"]", c)),
+        )
 
     def check_dynamic_imports(self):
         """Check if large components use dynamic imports (Section 2)"""
         print("[*] Checking for missing dynamic imports...")
-
-        for filepath in self._iter_files(['ts', 'tsx']):
-            try:
-                content = filepath.read_text(encoding='utf-8')
-
-                # Check file size - if > 10KB, should probably use dynamic import
-                if len(content) > 10000:
-                    # Check if it's imported statically somewhere
-                    filename = filepath.stem
-
-                    # Search for static imports of this component
-                    for check_file in self._iter_files(['ts', 'tsx']):
-                        if check_file == filepath:
-                            continue
-
-                        check_content = check_file.read_text(encoding='utf-8')
-                        if f"import {filename}" in check_content or f"import {{ {filename}" in check_content:
-                            if 'dynamic(' not in check_content:
-                                self.warnings.append({
-                                    'file': str(check_file.relative_to(self.project_path)),
-                                    'type': 'CRITICAL',
-                                    'issue': f'Large component {filename} imported statically',
-                                    'fix': 'Use dynamic() for code splitting',
-                                    'section': '2-bundle-bundle-size-optimization.md'
-                                })
-                                break
-            except Exception as e:
-                continue
+        ts_contents = [(f, c) for f in self._iter_files(['ts', 'tsx']) if (c := self._read_cached(f)) is not None]
+        _find_static_importers(self, ts_contents)
 
     def check_useEffect_fetching(self):
         """Check for data fetching in useEffect (Section 4)"""
         print("[*] Checking for useEffect data fetching...")
-
-        for filepath in self._iter_files(['ts', 'tsx']):
-            try:
-                content = filepath.read_text(encoding='utf-8')
-
-                # Pattern: fetch or axios in useEffect
-                if 'useEffect' in content:
-                    if re.search(r'useEffect.*?fetch\(', content, re.DOTALL):
-                        self.warnings.append({
-                            'file': str(filepath.relative_to(self.project_path)),
-                            'type': 'MEDIUM-HIGH',
-                            'issue': 'Data fetching in useEffect',
-                            'fix': 'Consider using SWR or React Query for deduplication',
-                            'section': '4-client-client-side-data-fetching.md'
-                        })
-            except Exception as e:
-                continue
+        _collect_matches(
+            self, ['ts', 'tsx'], self.warnings, 'MEDIUM-HIGH',
+            'Data fetching in useEffect', 'Consider using SWR or React Query for deduplication',
+            '4-client-client-side-data-fetching.md',
+            lambda c: 'useEffect' in c and bool(re.search(r'useEffect.*?fetch\(', c, re.DOTALL)),
+        )
 
     def check_missing_memoization(self):
         """Check for missing React.memo, useMemo, useCallback (Section 5)"""
         print("[*] Checking for missing memoization...")
-
-        for filepath in self._iter_files(['tsx']):
-            try:
-                content = filepath.read_text(encoding='utf-8')
-
-                # Check for component definitions without memo
-                components = re.findall(r'(?:export\s+)?(?:const|function)\s+([A-Z]\w+)', content)
-
-                if components and 'React.memo' not in content and 'memo(' not in content:
-                    # Check if component receives props
-                    if 'props:' in content or 'Props>' in content:
-                        self.warnings.append({
-                            'file': str(filepath.relative_to(self.project_path)),
-                            'type': 'MEDIUM',
-                            'issue': 'Component with props not memoized',
-                            'fix': 'Consider using React.memo if props are stable',
-                            'section': '5-rerender-re-render-optimization.md'
-                        })
-            except Exception as e:
-                continue
+        _collect_matches(
+            self, ['tsx'], self.warnings, 'MEDIUM',
+            'Component with props not memoized', 'Consider using React.memo if props are stable',
+            '5-rerender-re-render-optimization.md',
+            lambda c: 'React.memo' not in c and 'memo(' not in c and bool(re.findall(r'(?:export\s+)?(?:const|function)\s+([A-Z]\w+)', c)) and ('props:' in c or 'Props>' in c),
+        )
 
     def check_image_optimization(self):
         """Check for unoptimized images (Section 6)"""
         print("[*] Checking for image optimization...")
-
-        for filepath in self._iter_files(['ts', 'tsx', 'js', 'jsx']):
-
-            try:
-                content = filepath.read_text(encoding='utf-8')
-
-                # Check for <img> tags instead of next/image
-                if '<img' in content and 'next/image' not in content:
-                    self.warnings.append({
-                        'file': str(filepath.relative_to(self.project_path)),
-                        'type': 'MEDIUM',
-                        'issue': 'Using <img> instead of next/image',
-                        'fix': 'Use next/image for automatic optimization',
-                        'section': '6-rendering-rendering-performance.md'
-                    })
-            except Exception as e:
-                continue
+        _collect_matches(
+            self, ['ts', 'tsx', 'js', 'jsx'], self.warnings, 'MEDIUM',
+            'Using <img> instead of next/image', 'Use next/image for automatic optimization',
+            '6-rendering-rendering-performance.md',
+            lambda c: '<img' in c and 'next/image' not in c,
+        )
 
     def generate_report(self):
         """Generate final report"""

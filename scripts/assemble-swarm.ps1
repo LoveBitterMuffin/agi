@@ -40,7 +40,8 @@ if (-not (Test-Path $memoryScript)) {
 $memoryBrief = ""
 if (Test-Path $memoryScript) {
     try {
-        $memoryBrief = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $memoryScript -Query $Task -RootDir $repoRoot
+        $psBin = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell.exe" }
+        $memoryBrief = & $psBin -NoProfile -ExecutionPolicy Bypass -File $memoryScript -Query $Task -RootDir $repoRoot
     } catch {
         Write-Warning "Memory brief extraction failed: $($_.Exception.Message)"
         $memoryBrief = ""

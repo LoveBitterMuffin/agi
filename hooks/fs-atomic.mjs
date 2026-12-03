@@ -12,9 +12,13 @@ const PROJECT_MARKERS = ['.agents', '.git', 'package.json', 'AGENTS.md', 'pyproj
 
 export function isMainModule(metaUrl) {
   if (!process.argv[1] || !metaUrl) return false;
-  const a = path.resolve(process.argv[1]);
-  const b = path.resolve(fileURLToPath(metaUrl));
+  const a = path.resolve(process.argv[1]), b = path.resolve(fileURLToPath(metaUrl));
   return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
+
+export function extractConvId(payload = {}) {
+  const id = payload?.conversation_id ?? payload?.conversationId;
+  return typeof id === 'string' && id.trim() ? id.trim() : 'default';
 }
 
 export function sleepSync(ms) {
@@ -22,17 +26,22 @@ export function sleepSync(ms) {
 }
 
 export function tryParseJson(raw, fallback = null, onError = null) {
-  try {
-    return JSON.parse(raw);
-  } catch (err) {
-    if (onError) onError(err);
-    return fallback;
+  try { return JSON.parse(raw); } catch (err) { if (onError) onError(err); return fallback; }
+}
+
+export function readFileRetry(filePath, encoding = 'utf8') {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try { return fs.readFileSync(filePath, encoding); } catch (err) {
+      if (!RETRY_CODES.has(err.code) || attempt === 4) throw err;
+      sleepSync(10 * (attempt + 1));
+    }
   }
+  return '';
 }
 
 function handleRenameFailure(tmp, err, attempt) {
   if (!RETRY_CODES.has(err.code) || attempt === 7) {
-    if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+    if (fs.existsSync(tmp)) try { fs.unlinkSync(tmp); } catch {}
     throw err;
   }
   sleepSync(12 * (attempt + 1));
@@ -41,59 +50,45 @@ function handleRenameFailure(tmp, err, attempt) {
 export function writeTextAtomic(filePath, content) {
   const dir = path.dirname(filePath);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  const rand = Math.random().toString(16).slice(2, 8);
-  const tmp = `${filePath}.${process.pid}.${Date.now()}.${rand}.tmp`;
+  const tmp = `${filePath}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2, 8)}.tmp`;
   fs.writeFileSync(tmp, content, 'utf8');
   for (let attempt = 0; attempt < 8; attempt++) {
-    try {
-      fs.renameSync(tmp, filePath);
-      return;
-    } catch (err) {
-      handleRenameFailure(tmp, err, attempt);
-    }
+    try { fs.renameSync(tmp, filePath); return; } catch (err) { handleRenameFailure(tmp, err, attempt); }
   }
 }
 
-export function writeJsonAtomic(filePath, data) {
-  writeTextAtomic(filePath, JSON.stringify(data, null, 2));
-}
+export const writeJsonAtomic = (filePath, data) => writeTextAtomic(filePath, JSON.stringify(data, null, 2));
 
-function cleanStaleLock(lockPath) {
+function cleanStaleLock(lockPath, staleMs = 5000) {
   try {
-    const isStale = Date.now() - fs.statSync(lockPath).mtimeMs > 5000;
-    if (isStale) fs.unlinkSync(lockPath);
-  } catch (statErr) {
-    if (statErr.code !== 'ENOENT') throw statErr;
+    if (Date.now() - fs.statSync(lockPath).mtimeMs <= staleMs) return;
+    const stale = `${lockPath}.stale.${process.pid}.${Math.random().toString(16).slice(2, 6)}`;
+    fs.renameSync(lockPath, stale);
+    try { fs.unlinkSync(stale); } catch {}
+  } catch (err) {
+    if (err.code !== 'ENOENT' && !RETRY_CODES.has(err.code)) throw err;
   }
 }
 
-function acquireLock(lockPath) {
-  for (let i = 0; i < 60; i++) {
-    try {
-      return fs.openSync(lockPath, 'wx');
-    } catch (err) {
+function acquireLock(lockPath, lockTimeoutMs = 3000) {
+  const deadline = Date.now() + Math.max(2500, lockTimeoutMs);
+  while (true) {
+    try { return fs.openSync(lockPath, 'wx'); } catch (err) {
       if (err.code !== 'EEXIST') throw err;
-      cleanStaleLock(lockPath);
+      cleanStaleLock(lockPath, 5000);
+      if (Date.now() >= deadline) throw new Error(`Timed out acquiring state lock: ${lockPath}`);
       sleepSync(15);
     }
   }
-  throw new Error(`Timed out acquiring state lock: ${lockPath}`);
 }
 
-export function withStateLock(filePath, fn) {
+export function withStateLock(filePath, fn, lockTimeoutMs = 3000) {
   const dir = path.dirname(filePath);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  const lockPath = `${filePath}.lock`;
-  const fd = acquireLock(lockPath);
-  try {
-    return fn();
-  } finally {
+  const lockPath = `${filePath}.lock`, fd = acquireLock(lockPath, lockTimeoutMs);
+  try { return fn(); } finally {
     fs.closeSync(fd);
-    try {
-      fs.unlinkSync(lockPath);
-    } catch (err) {
-      if (err.code !== 'ENOENT') console.error(`Lock cleanup warning: ${err.message}`);
-    }
+    try { fs.unlinkSync(lockPath); } catch (err) { if (err.code !== 'ENOENT') console.error(`Lock cleanup warning: ${err.message}`); }
   }
 }
 
@@ -124,20 +119,20 @@ export function resolveRuntimeStateDir(payload = {}) {
   return ws;
 }
 
-export function isProjectRoot(targetDir) {
-  if (!targetDir || !fs.existsSync(targetDir)) return false;
-  return PROJECT_MARKERS.some((marker) => fs.existsSync(path.join(targetDir, marker)));
-}
+export const isProjectRoot = (targetDir) => Boolean(targetDir && fs.existsSync(targetDir) && PROJECT_MARKERS.some((m) => fs.existsSync(path.join(targetDir, m))));
 
 export function readStdinText(maxBytes = 1024 * 1024) {
   return new Promise((resolve, reject) => {
-    let data = '';
-    process.stdin.setEncoding('utf8');
+    const chunks = [];
+    let bytes = 0, settled = false;
     process.stdin.on('data', (chunk) => {
-      data += chunk;
-      if (data.length > maxBytes) reject(new Error('hook payload exceeds size limit'));
+      if (settled) return;
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8');
+      bytes += buf.length;
+      if (bytes > maxBytes) { settled = true; process.stdin.destroy(); reject(new Error('hook payload exceeds size limit')); return; }
+      chunks.push(buf);
     });
-    process.stdin.on('end', () => resolve(data));
-    process.stdin.on('error', reject);
+    process.stdin.on('end', () => { if (!settled) { settled = true; resolve(Buffer.concat(chunks).toString('utf8')); } });
+    process.stdin.on('error', (err) => { if (!settled) { settled = true; reject(err); } });
   });
 }

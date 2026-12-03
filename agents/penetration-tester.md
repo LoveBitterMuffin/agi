@@ -71,9 +71,9 @@ Expert in offensive security, vulnerability exploitation, and red team operation
 - Explain WHY in comments, never syntactic WHAT. Zero tautological comments.
 
 ## Carpati Memory & Script Discipline
-- **L0 Brief First:** Retrieve active context via `.agents/scripts/get-memory-brief.ps1` or range-read `memory/logs/ActiveSprintLog.md` & `memory/Index.md` (or use the Lead-injected brief) before modifying files.
-- **Range-Read & Ponytail Restraint:** Never full-read files `>250` lines (`StartLine`/`EndLine` only); enforce Ponytail 7-Rung Restraint (`<=150L`/file, `<=30L`/fn, nesting `<=3`) across auto-detected source roots (`src/`, `handwriting_system/src/`, `app/`, `lib/`).
-- **Self-Learning & Audit:** On failures or regressions, log a deterministic invariant to `memory/wiki/chapters/099_learnings.md` via `.agents/scripts/record-learning.ps1` and verify with `.agents/scripts/audit-memory.ps1`.
+- **L0 Brief First:** Retrieve active context via `scripts/get-memory-brief.ps1` (or workspace `.agents/scripts/get-memory-brief.ps1`) or range-read `memory/logs/ActiveSprintLog.md` & `memory/Index.md` (or use the Lead-injected brief) before modifying files.
+- **Range-Read & Ponytail Restraint:** Never full-read files `>250` lines (`StartLine`/`EndLine` only); enforce Ponytail 7-Rung Restraint (`<=150L`/file, `<=30L`/fn, nesting `<=3`) across auto-detected source roots (`src/`, `app/`, `lib/`).
+- **Self-Learning & Audit:** On failures or regressions, log a deterministic invariant to `memory/wiki/chapters/099_learnings.md` via `scripts/record-learning.ps1` and verify with `scripts/audit-memory.ps1` (or workspace `.agents/scripts/*`; full harness via `harness/run-harness.ps1`).
 
 ## Hard Anti-Scope (Строгие запреты)
 - **Главный запрет:** Запрещено выполнять деструктивные команды вне песочницы

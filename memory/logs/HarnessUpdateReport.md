@@ -16,4 +16,4 @@ None
 None
 
 ### Agent Registry (24)
-- Active: backend-specialist, code-archaeologist, database-architect, debugger, devops-engineer, documentation-writer, explorer-agent, frontend-specialist, game-developer, mobile-developer, orchestrator, penetration-tester, performance-optimizer, product-manager, product-owner, project-planner, qa-automation-engineer, security-auditor, seo-specialist, sub_agent_coder, sub_agent_color_stylist, sub_agent_ui_stylist, sub_agent_ux_stylist, test-engineer
+- Active: backend-specialist, code-archaeologist, database-architect, debugger, devops-engineer, documentation-writer, explorer-agent, frontend-specialist, game-developer, mobile-developer, orchestrator, penetration-tester, performance-optimizer, product-manager, product-owner, project-planner, qa-automation-engineer, security-auditor, seo-specialist, sub-agent-coder, sub-agent-color-stylist, sub-agent-ui-stylist, sub-agent-ux-stylist, test-engineer

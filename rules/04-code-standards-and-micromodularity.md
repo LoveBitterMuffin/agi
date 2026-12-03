@@ -5,7 +5,7 @@ description: Strict Code Standards, Micro-Modularity Law, and Anti-Slop Code Hyg
 
 # 04: Code Standards, Micro-Modularity Law & Anti-Slop Protocol
 
-## 1. Micro-Modularity Law (Source Roots: `src/**`, `handwriting_system/src/**`, `app/**`, `lib/**`)
+## 1. Micro-Modularity Law (Source Roots: `src/**`, `app/**`, `lib/**`)
 - **File Ceiling:** New code files (`.ts`, `.js`, `.py`, `.vue`, `.html`) MUST NOT exceed **150 lines** (consider splitting at `100`).
 - **Function & Nesting Caps:** Functions/methods `<=30` lines; cognitive nesting `<=3` levels (flatten with early returns / guard clauses).
 - **Legacy Ratchet Rule:** When editing legacy files `>150` lines, extract new features into adjacent micro-modules; legacy files must never grow.
@@ -18,4 +18,4 @@ description: Strict Code Standards, Micro-Modularity Law, and Anti-Slop Code Hyg
 ## 3. Typing, Resilience & Testing
 - **Strict Contracts:** TypeScript `noImplicitAny` with explicit return types and typed config objects for `>3` args; Python PEP 484/585/604 type hints and `@dataclass(frozen=True)` instead of untyped `*args, **kwargs`.
 - **Zero Silent Failures:** Never write empty `catch`/`except` blocks; handle, log with entity/reason context, or rethrow typed errors. Set explicit timeouts on all network, subprocess, IPC, and DB calls.
-- **TDD & Verification:** Logic with branches, loops, parsers, money, or auth requires `>=1` isolated machine-checked unit test (`<200ms`). Verified by `audit-code.ps1`, `audit-restraint.ps1`, and `run-harness.ps1`.
+- **TDD & Verification:** Logic with branches, loops, parsers, money, or auth requires `>=1` isolated machine-checked unit test (`<200ms`). Verified by `audit-code.ps1`, `audit-restraint.ps1`, and `harness/run-harness.mjs` (or `.ps1` shim).

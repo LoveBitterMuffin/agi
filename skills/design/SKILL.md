@@ -1,15 +1,7 @@
 ---
 name: design
-description: "Autonomous multi-agent UI/UX design and frontend development workflow powered by UI-UX Pro Max and Figma Design System intelligence. Orchestrates sub_agent_color_stylist, sub_agent_ux_stylist, sub_agent_ui_stylist, and sub_agent_coder for React/Tailwind code or Figma canvas delivery."
-allowed-tools:
-  - invoke_subagent
-  - send_message
-  - manage_subagents
-  - ask_question
-  - write_file
-  - read_file
-  - run_command
-  - call_mcp_tool
+description: "Autonomous multi-agent UI/UX design and frontend development workflow powered by UI-UX Pro Max and Figma Design System intelligence. Orchestrates sub-agent-color-stylist, sub-agent-ux-stylist, sub-agent-ui-stylist, and sub-agent-coder for React/Tailwind code or Figma canvas delivery."
+version: 1.0.0
 ---
 
 # /design: Autonomous UI/UX & Design System Multi-Agent Workflow
@@ -55,20 +47,20 @@ User Directive (/design <prompt>)
 - Execute **Gate 0** with `ask_question` to determine target (Web vs Figma), scope, and archetype.
 - Formulate **Design Read & Taste Dials**: `design_variance` (0.1-0.9), `motion_intensity` (0.0-1.0), `visual_density` (compact/balanced/spacious).
 - Concurrently dispatch (`invoke_subagent` in a single turn):
-  1. `sub_agent_color_stylist`: Brand psychology, semantic tokens, WCAG AA/AAA and APCA contrast.
-  2. `sub_agent_ux_stylist`: Information architecture, user flows, and component state matrix.
+  1. `sub-agent-color-stylist`: Brand psychology, semantic tokens, WCAG AA/AAA and APCA contrast.
+  2. `sub-agent-ux-stylist`: Information architecture, user flows, and component state matrix.
 
 ### Step 2: Design Specification Generation
-- Dispatch `sub_agent_ui_stylist` providing research outputs and calibrated taste dials:
+- Dispatch `sub-agent-ui-stylist` providing research outputs and calibrated taste dials:
   - **For Web Code:** Compiles `DESIGN_BRIEF.md` with 8pt spatial grid, fluid typography scale, border geometry, and cubic-bezier motion curves.
   - **For Figma:** Applies `figma-design` skill to specify 3-tier Auto Layout (Section -> Shell -> Content Flow), multi-layer diffuse shadows, and semantic variable schemas (`surface/*`, `text/*`, `border/*`).
 
 ### Step 3: Implementation & Validation
-- **Web Pipeline (`sub_agent_coder`):**
+- **Web Pipeline (`sub-agent-coder`):**
   1. Implements React + TypeScript + Tailwind CSS code (<=150 lines/file, <=30 lines/function).
   2. Enforces UI-UX Pro Max Pre-Delivery Checklist (Lucide icons, cursor-pointer, 150-300ms transitions, focus rings).
   3. Validates via Chrome DevTools / `verify-ui.mjs` (375px mobile & 1440px desktop).
-- **Figma Pipeline (`sub_agent_coder` or Figma Specialist):**
+- **Figma Pipeline (`sub-agent-coder` or Figma Specialist):**
   1. Uses `figma-design` skill rules to execute canvas node generation via `figma_execute`.
   2. Sets up semantic token variables via `figma_batch_create_variables`.
   3. Enforces text wrapping (`textAutoResize: "HEIGHT"` + `STRETCH`), hairline borders, and key/ambient shadows.

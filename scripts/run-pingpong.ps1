@@ -45,7 +45,8 @@ while ($cycle -lt $MaxCycles) {
     if (Test-Path $memoryScript) {
         $prevEap = $ErrorActionPreference
         $ErrorActionPreference = "Continue"
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $memoryScript -RootDir $repoRoot | Out-Null
+        $psBin = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell.exe" }
+        & $psBin -NoProfile -ExecutionPolicy Bypass -File $memoryScript -RootDir $repoRoot | Out-Null
         $memoryPass = ($LASTEXITCODE -eq 0)
         $ErrorActionPreference = $prevEap
     }
@@ -104,7 +105,8 @@ while ($cycle -lt $MaxCycles) {
             if (Test-Path $healScript) {
                 $prevEap = $ErrorActionPreference
                 $ErrorActionPreference = "Continue"
-                & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $healScript -RepairMemory -RepairPointers -RootDir $repoRoot | Out-Null
+                $psBin = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell.exe" }
+                & $psBin -NoProfile -ExecutionPolicy Bypass -File $healScript -RepairMemory -RepairPointers -RootDir $repoRoot | Out-Null
                 $healExit = $LASTEXITCODE
                 $ErrorActionPreference = $prevEap
                 Write-Host "    self-heal.ps1 exit code: $healExit" -ForegroundColor Gray

@@ -1,8 +1,9 @@
-# run-harness.ps1 - Universal 4-Stage Embedded CI/CD Verification Harness
+# run-harness.ps1 - Windows Compatibility Shim for Universal 4-Stage Harness
 param(
     [string]$RootDir = ".",
     [switch]$Fast,
-    [switch]$SelfHeal
+    [switch]$SelfHeal,
+    [int]$Stage = 0
 )
 
 $ErrorActionPreference = "Stop"
@@ -11,24 +12,6 @@ $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 $OutputEncoding = $utf8NoBom
 
 $resolvedRoot = (Resolve-Path $RootDir).Path
-$scriptsDir = Join-Path $resolvedRoot ".agents\scripts"
-$pluginScriptsDir = Join-Path $PSScriptRoot "..\scripts"
-$failedStages = @()
-
-function Invoke-StageScript {
-    param([string]$Label, [string]$ScriptName, [string[]]$Arguments = @())
-    $scriptPath = Join-Path $scriptsDir $ScriptName
-    if (-not (Test-Path $scriptPath)) {
-        $scriptPath = Join-Path $pluginScriptsDir $ScriptName
-    }
-    if (-not (Test-Path $scriptPath)) {
-        Write-Host "[FAIL] Missing script: $ScriptName (checked $scriptsDir and $pluginScriptsDir)" -ForegroundColor Red
-        return $false
-    }
-    Write-Host "`n--- $Label ($ScriptName) ---" -ForegroundColor Cyan
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $scriptPath @Arguments | Out-Host
-    return ($LASTEXITCODE -eq 0)
-}
 
 function Detect-SourceDir {
     param([string]$Root)
@@ -83,12 +66,8 @@ function Detect-TestCommands {
         $cmds += @{ Cmd = ("node --test " + ($relPaths -join " ")); Log = "node_test" }
     }
 
-    if (Test-Path (Join-Path $Root "Cargo.toml")) {
-        $cmds += @{ Cmd = "cargo test"; Log = "cargo_test" }
-    }
-    if (Test-Path (Join-Path $Root "go.mod")) {
-        $cmds += @{ Cmd = "go test ./..."; Log = "go_test" }
-    }
+    if (Test-Path (Join-Path $Root "Cargo.toml")) { $cmds += @{ Cmd = "cargo test"; Log = "cargo_test" } }
+    if (Test-Path (Join-Path $Root "go.mod")) { $cmds += @{ Cmd = "go test ./..."; Log = "go_test" } }
     if ($cmds.Count -eq 0) { return @() }
     return $cmds
 }
@@ -107,52 +86,17 @@ function Detect-TestCommand {
 
 Push-Location $resolvedRoot
 try {
-    $srcDir = Detect-SourceDir -Root $resolvedRoot
-    Write-Host "==========================================" -ForegroundColor Cyan
-    Write-Host "  AntiGravity 4-Stage Verification Harness" -ForegroundColor Cyan
-    Write-Host "  Mode: $(if ($Fast) { 'FAST' } else { 'FULL' }) | SelfHeal: $SelfHeal | Src: $(if ($srcDir) { $srcDir } else { 'auto' })" -ForegroundColor DarkCyan
-    Write-Host "==========================================" -ForegroundColor Cyan
-
-    $s1 = Invoke-StageScript -Label "Stage 1: Memory Integrity" -ScriptName "audit-memory.ps1" -Arguments @("-RootDir", $resolvedRoot)
-    if (-not $s1 -and $SelfHeal) {
-        Write-Host "[SELF-HEAL] Running self-heal.ps1 -All and retrying Stage 1..." -ForegroundColor Yellow
-        $null = Invoke-StageScript -Label "Stage 1 Self-Heal" -ScriptName "self-heal.ps1" -Arguments @("-All")
-        $s1 = Invoke-StageScript -Label "Stage 1 Retry" -ScriptName "audit-memory.ps1" -Arguments @("-RootDir", $resolvedRoot)
+    $runner = Join-Path $PSScriptRoot "run-harness.mjs"
+    if (-not (Test-Path $runner)) {
+        Write-Host "[FAIL] Missing runner: $runner" -ForegroundColor Red
+        exit 1
     }
-    if (-not $s1) { $failedStages += "Stage 1 (audit-memory)" }
-
-    $s2a = Invoke-StageScript -Label "Stage 2a: Code Audit" -ScriptName "audit-code.ps1"
-    $s2b = Invoke-StageScript -Label "Stage 2b: Restraint Audit" -ScriptName "audit-restraint.ps1"
-    if (-not ($s2a -and $s2b)) { $failedStages += "Stage 2 (code/restraint audit)" }
-
-    $testInfos = @(Detect-TestCommands -Root $resolvedRoot -IsFast:$Fast)
-    if ($testInfos.Count -gt 0) {
-        foreach ($ti in $testInfos) {
-            $ok = Invoke-StageScript -Label "Stage 3: Test Matrix ($($ti.Log))" -ScriptName "run-shielded.ps1" -Arguments @(
-                "-CommandLine", $ti.Cmd,
-                "-LogName", $ti.Log
-            )
-            if ($ti.Log -match 'pytest') {
-                Get-ChildItem -Path $resolvedRoot -Include "__pycache__" -Recurse -Directory -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-            }
-            if (-not $ok) { $failedStages += "Stage 3 ($($ti.Log))" }
-        }
-    } else {
-        Write-Host "`n--- Stage 3: Test Matrix ---" -ForegroundColor Cyan
-        Write-Host "[SKIP] No pytest, npm test, node --test, cargo test, or go test suite detected." -ForegroundColor Yellow
-    }
-
-    $s4a = Invoke-StageScript -Label "Stage 4a: Release Audit" -ScriptName "release-audit.ps1" -Arguments @("-RootDir", $resolvedRoot)
-    $s4b = Invoke-StageScript -Label "Stage 4b: Ping-Pong VerifyOnly" -ScriptName "run-pingpong.ps1" -Arguments @("-VerifyOnly")
-    if (-not ($s4a -and $s4b)) { $failedStages += "Stage 4 (release/pingpong)" }
-
-    Write-Host "`n==========================================" -ForegroundColor Cyan
-    if ($failedStages.Count -eq 0) {
-        Write-Host "[PASS] All 4 harness stages passed." -ForegroundColor Green
-        exit 0
-    }
-    Write-Host "[FAIL] Harness failed in: $($failedStages -join ', ')" -ForegroundColor Red
-    exit 1
+    $nodeArgs = @($runner, "--root", $resolvedRoot)
+    if ($Fast) { $nodeArgs += "--fast" }
+    if ($SelfHeal) { $nodeArgs += "--self-heal" }
+    if ($Stage -gt 0) { $nodeArgs += @("--stage", $Stage.ToString()) }
+    & node @nodeArgs
+    exit $LASTEXITCODE
 } finally {
     Pop-Location
 }

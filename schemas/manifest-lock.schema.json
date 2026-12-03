@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ag-kit.local/schemas/manifest-lock.schema.json",
+  "$id": "https://auc.local/schemas/manifest-lock.schema.json",
   "title": "AUC Component Lock",
   "description": "Integrity lock contract using strict SemVer kitVersion (aligned with plugin.json 1.6.1).",
   "type": "object",

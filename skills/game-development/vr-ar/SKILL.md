@@ -1,7 +1,7 @@
 ---
 name: vr-ar
 description: VR/AR development principles. Comfort, interaction, performance requirements.
-allowed-tools: read_file, write_file, edit_file, run_command
+version: 1.0.0
 ---
 
 # VR/AR Development

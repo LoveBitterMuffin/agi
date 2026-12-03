@@ -2,12 +2,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { PLUGIN_ROOT, isMainModule, readStdinText, resolveRuntimeStateDir, resolveWorkspaceRoot, tryParseJson } from './fs-atomic.mjs';
+import { extractConvId, PLUGIN_ROOT, isMainModule, readStdinText, resolveRuntimeStateDir, resolveWorkspaceRoot, tryParseJson } from './fs-atomic.mjs';
 import { buildIntentDirective, classifyUserIntent, shouldEnforceRlStop } from './intent-router.mjs';
 import { resolveTranscriptPath, scanTranscriptLifecycle } from './memory-bootstrap.mjs';
 import { getTurnTelemetryState, incrementTurnTelemetryCounter, isKnownSubagent, readChainState, resetChainState, updateConversationState, updateTelemetrySnapshot } from './tool-chain-state.mjs';
 
-const WORK_TOOLS = new Set(['invoke_subagent', 'write_file', 'edit_file', 'run_command', 'create_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content']);
+const WORK_TOOLS = new Set(['invoke_subagent', 'swarm', 'write_file', 'edit_file', 'run_command', 'create_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content']);
 const CARD_MARKERS = ['Quad-Loop Execution Telemetry', '[Loop 1', '[Loop 2', '[Loop 3', '[Loop 4'];
 const SUBAGENT_DENY_REASON = "Quad-Loop Telemetry Gate: Output '### 🔄 Quad-Loop Execution Telemetry' (Loops 1-4) in chat BEFORE calling invoke_subagent.";
 const STOP_CONTINUE_REASON = "Quad-Loop Telemetry Gate: Output '### 🔄 Quad-Loop Execution Telemetry' summarizing Loops 1-4 before concluding this stage.";
@@ -64,7 +64,7 @@ export function inspectTurnTranscript(transcriptPath, lastUserInput = '') {
   }
   const startIdx = matchIdx >= 0 ? matchIdx : lastIdx, turnRows = startIdx >= 0 ? rows.slice(startIdx + 1) : [], plannerRows = turnRows.filter((r) => isStepType(r.step, 'PLANNER_RESPONSE'));
   const combined = plannerRows.map((r) => stepText(r.step)).join('\n'), anchor = startIdx >= 0 ? rows[startIdx] : null;
-  return { available: true, hasCard: CARD_MARKERS.every((m) => combined.includes(m)), hasWork: turnRows.some((r) => hasWorkTool(r.step)), hasGate3Table: /\bAC-\d+/i.test(combined) && /\b(?:PASSED|FAILED|PASS|FAIL)\b/i.test(combined), ...scanTranscriptLifecycle(rows, HELPERS), plannerCount: plannerRows.length, lastPlannerOffset: plannerRows.length > 0 ? plannerRows[plannerRows.length - 1].offset : null, turnAnchor: anchor ? String(anchor.step.step_index ?? anchor.step.created_at ?? anchor.offset) : '' };
+  return { available: true, hasCard: CARD_MARKERS.every((m) => combined.includes(m)), hasWork: turnRows.some((r) => hasWorkTool(r.step)), hasGate3Table: /\bAC-\d+/i.test(combined) && /\b(?:PASSED|FAILED|PASS|FAIL)\b/i.test(combined), ...scanTranscriptLifecycle(rows, HELPERS, startIdx), plannerCount: plannerRows.length, lastPlannerOffset: plannerRows.length > 0 ? plannerRows[plannerRows.length - 1].offset : null, turnAnchor: anchor ? String(anchor.step.step_index ?? anchor.step.created_at ?? anchor.offset) : '' };
 }
 function readIncidentCount(payload = {}) {
   const ws = resolveRuntimeStateDir(payload);
@@ -76,7 +76,7 @@ function readIncidentCount(payload = {}) {
   return 0;
 }
 function parseContext(payload = {}) {
-  const convId = typeof payload?.conversationId === 'string' && payload.conversationId ? payload.conversationId : 'default', userInput = typeof payload?.lastUserInput === 'string' ? payload.lastUserInput : '';
+  const convId = extractConvId(payload), userInput = typeof payload?.lastUserInput === 'string' ? payload.lastUserInput : '';
   const transcript = inspectTurnTranscript(resolveTranscriptPath(payload), userInput);
   return { convId, userInput, transcript, telem: getTurnTelemetryState({ conversationId: convId, lastUserInput: userInput, turnAnchor: transcript.turnAnchor }) };
 }
@@ -92,7 +92,7 @@ export function evaluatePreInvocation(payload = {}) {
   if (!needTelemetry && !needIntent) return {};
   const state = readChainState(), ctx = { chainCalls: state.conversations?.[convId]?.consecutiveCalls ?? 0, incidentsCount: readIncidentCount(payload), stopRetries: telem.stopTelemetryRetries, subagentDenies: telem.subagentCardGateDenies };
   const reminder = buildTelemetryReminder(ctx), sig = `${reminder}|${Boolean(telem.gate0Passed)}:${Boolean(telem.specDrafted)}:${Boolean(telem.specApproved)}`;
-  const prevSig = state.subagentConversations?.[convId]?.lastInjectedMessage ?? telem.lastInjectedMessage ?? '', needFallback = needTelemetry && telem.stopTelemetryRetries >= 1, sendTelemetry = needTelemetry && (needFallback || prevSig !== sig);
+  const prevSig = telem.lastInjectedMessage ?? '', needFallback = needTelemetry && telem.stopTelemetryRetries >= 1, sendTelemetry = needTelemetry && (needFallback || prevSig !== sig);
   if (!sendTelemetry && !needIntent) return {};
   updateTelemetrySnapshot(convId, { telemetryUserInput: userInput, lastTurnAnchor: transcript.turnAnchor, ...(sendTelemetry ? { lastInjectedMessage: sig, ...(needFallback ? { fallbackRendered: true } : {}) } : {}), ...(needIntent ? { lastIntentSig: intentSig } : {}) });
   if (hasRichIntent) updateConversationState(convId, { intentTasteUi: intent.taste_ui, intentFactResearch: intent.fact_research });
@@ -119,29 +119,29 @@ function gate3ContinueReason(payload = {}) {
   return `Gate 3 Required: Run ${fs.existsSync(localAudit) ? '.agents/scripts/audit-memory.ps1' : path.join(PLUGIN_ROOT, 'scripts', 'audit-memory.ps1')} and output the Acceptance Criteria Evidence Table (AC-xx ... PASSED/FAILED) before concluding.`;
 }
 export function evaluateStop(payload = {}) {
-  if (isKnownSubagent(payload, readChainState())) return {};
-  const { convId, userInput, transcript, telem } = parseContext(payload), term = String(payload?.terminationReason || '').toLowerCase(), isNormalStop = term === 'no_tool_call' || term === 'model_stop';
-  if (isNormalStop && transcript.available && transcript.hasWork && !transcript.hasCard && telem.stopTelemetryRetries < 1) {
+  if (payload?.continuationActive === true || isKnownSubagent(payload, readChainState())) return {};
+  const term = String(payload?.terminationReason || '').toLowerCase(), isNormalStop = term === 'no_tool_call' || term === 'model_stop';
+  if (!isNormalStop) return {};
+  const { convId, userInput, transcript, telem } = parseContext(payload);
+  if (transcript.available && transcript.hasWork && !transcript.hasCard && telem.stopTelemetryRetries < 1) {
     incrementTurnTelemetryCounter({ conversationId: convId, lastUserInput: userInput, turnAnchor: transcript.turnAnchor, field: 'stopTelemetryRetries' });
     return { decision: 'continue', reason: STOP_CONTINUE_REASON };
   }
-  if (isNormalStop && telem.hasCodeMutation && (!transcript.hasGate3Table || (!telem.memoryAudited && !transcript.hasMemoryAudited)) && telem.stopGate3Retries < 1) {
+  if (telem.hasCodeMutation && (!transcript.hasGate3Table || (!telem.memoryAudited && !transcript.hasMemoryAudited)) && telem.stopGate3Retries < 1) {
     incrementTurnTelemetryCounter({ conversationId: convId, lastUserInput: userInput, turnAnchor: transcript.turnAnchor, field: 'stopGate3Retries' });
     return { decision: 'continue', reason: gate3ContinueReason(payload) };
   }
-  if (isNormalStop && shouldEnforceRlStop({ telem, transcript, isSub: false })) {
+  if (shouldEnforceRlStop({ telem, transcript, isSub: false })) {
     incrementTurnTelemetryCounter({ conversationId: convId, lastUserInput: userInput, turnAnchor: transcript.turnAnchor, field: 'stopRlRetries' });
     return { decision: 'continue', reason: RL_CONTINUE_REASON };
   }
   resetChainState({ conversationId: convId, lastUserInput: userInput, turnAnchor: transcript.turnAnchor, resetTurn: true, sessionPatch: { hasCodeMutation: false } });
   return {};
 }
-
-export const evaluatePostInvocation = (payload = {}) => ({ injectSteps: [], terminationBehavior: '' });
 async function main() {
   const idx = process.argv.indexOf('--event'), event = idx >= 0 ? process.argv[idx + 1] : '', payload = tryParseJson((await readStdinText()).trim() || '{}', {});
-  const map = { 'pre-invocation': evaluatePreInvocation, 'post-invocation': evaluatePostInvocation, stop: evaluateStop };
-  if (map[event]) { process.stdout.write(JSON.stringify(map[event](payload))); return 0; }
+  if (event === 'pre-invocation') { process.stdout.write(JSON.stringify(evaluatePreInvocation(payload))); return 0; }
+  if (event === 'stop') { process.stdout.write(JSON.stringify(evaluateStop(payload))); return 0; }
   if (event === 'pre-subagent') { const r = evaluatePreSubagent(payload); console.log(JSON.stringify({ decision: r.decision, ...(r.reason ? { reason: r.reason } : {}) })); return 0; }
   process.stdout.write('{}'); return 0;
 }
