@@ -1,10 +1,7 @@
 ---
 name: ponytail
 description: Official DietrichGebert/ponytail protocol, Full Senior level engineering restraint, 7-rung ladder, YAGNI, and anti-bloat code review.
-when_to_use: "Always active during code generation, architectural scoping, library evaluation, and code review."
-allowed-tools: read_file, write_file, edit_file, run_command
 version: 1.0.0
-priority: CRITICAL
 ---
 
 # Ponytail Protocol — Full Senior Engineering Restraint
@@ -40,7 +37,7 @@ Before writing, generating, or modifying code in `src/**` or `.agents/**`, every
 | Rung | Evaluation Question | Senior Action |
 |:---|:---|:---|
 | **1. YAGNI** | Is this speculative feature or generalized flexibility strictly needed right now? | Reject or delete. If requirement is unconfirmed, use explicit placeholder or ask via Gate 1.X. |
-| **2. Re-use** | Does an identical or adaptable function/component already exist in the codebase? | Grep AST/symbols. Import or refactor existing module rather than duplicating logic. |
+| **2. Re-use** | Does an identical or adaptable function/component already exist in the codebase? | Search AST/symbols (`run_command` with `rg -n`). Import or refactor existing module rather than duplicating logic. |
 | **3. Stdlib** | Does Node.js, Web APIs, Python, Go, or PowerShell built-ins provide this? | Never write custom deep-clone (`structuredClone`), URL parsers (`URL`), UUIDs (`crypto.randomUUID`), or string padders. |
 | **4. Platform** | Can the OS, shell, or runtime platform handle this directly? | Leverage OS streams, child process pipes, native file system primitives instead of bloated npm/pip wrappers. |
 | **5. Dependencies** | Does an already installed package solve this problem? | Check `package.json` / `pyproject.toml` before adding ANY new third-party dependency. Adding new dependencies requires Gate 1.X sign-off. |

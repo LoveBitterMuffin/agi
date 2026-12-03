@@ -1,8 +1,6 @@
 ---
 name: webapp-testing
 description: Web application testing principles. E2E, Playwright, deep audit strategies.
-when_to_use: "When writing E2E tests with Playwright, performing deep web app audits, or testing user flows. Use with /test workflow."
-allowed-tools: read_file, write_file, edit_file, run_command
 version: 1.0.0
 ---
 
@@ -31,7 +29,7 @@ version: 1.0.0
 | Target | How to Find |
 |--------|-------------|
 | Routes | Scan app/, pages/, router files |
-| API endpoints | Grep for HTTP methods |
+| API endpoints | Search (`rg -n`) for HTTP methods |
 | Components | Find component directories |
 | Features | Read documentation |
 

@@ -1,10 +1,7 @@
 ---
 name: context-compression
 description: Manage and compress conversation context in long sessions. Detect when context is growing large, summarize completed work phases, archive old findings while preserving key decisions. Prevents context degradation.
-when_to_use: "When a session has 20+ turns, when context feels repetitive, when the agent is losing track of earlier work, or when the user says 'summarize what we've done'. NOT for short sessions."
-allowed-tools: read_file, write_file, run_command
 version: 1.0.0
-effort: low
 ---
 
 # Context Compression — Long Session Management
@@ -46,7 +43,7 @@ src/auth/jwt.ts:25:     const decoded = verify(token, SECRET)
 ... (195 more lines)
 
 ✅ After (micro-compact — 5 lines, ~100 tokens):
-Grep results for "jwt": Found 8 files, 42 matches.
+Search (`rg -n`) results for "jwt": Found 8 files, 42 matches.
 Key files: src/auth/jwt.ts (main JWT logic), src/middleware/auth.ts (middleware),
 src/api/login.ts (token creation). Token validation at jwt.ts:23-40.
 Error handling at jwt.ts:42-55. Secret loaded from env at jwt.ts:8.
@@ -60,7 +57,7 @@ Replace a completed work phase with a summary:
 ❌ Before (full research transcript — ~3,000 tokens):
 [turn 1] Read package.json...
 [turn 2] Read src/index.ts...
-[turn 3] Grep for "auth"...
+[turn 3] Search (`rg -n`) for "auth"...
 [turn 4] Found 8 files related to auth...
 [turn 5] Read src/auth/jwt.ts...
 ... (10 more turns of exploration)

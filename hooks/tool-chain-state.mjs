@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { tryParseJson, withStateLock, writeJsonAtomic } from './fs-atomic.mjs';
+import { extractConvId, readFileRetry, tryParseJson, withStateLock, writeJsonAtomic } from './fs-atomic.mjs';
 import { detectSubagentFromTranscript, extractSpawnedIdsFromTranscript, resolveBrainTranscriptPath } from './memory-bootstrap.mjs';
 
 const SESSION_DEFAULTS = { memoryInitialized: false, memoryBriefInjected: false, memoryRead: false, gate0Passed: false, specDrafted: false, specApproved: false, hasCodeMutation: false, memoryAudited: false, lastInjectedMessage: '' };
@@ -16,7 +16,7 @@ export function resolveMaxChainCalls() {
 export function readChainState(filePath = getChainStatePath()) {
   const isUnlimited = !Number.isFinite(resolveMaxChainCalls()), empty = { unlimited: isUnlimited, conversations: {}, subagentConversations: {} };
   if (!fs.existsSync(filePath)) return empty;
-  const parsed = tryParseJson(fs.readFileSync(filePath, 'utf8'), null, (e) => console.error(`State read warning: ${e.message}`));
+  const parsed = tryParseJson(readFileRetry(filePath, 'utf8'), null, (e) => console.error(`State read warning: ${e.message}`));
   if (!parsed || typeof parsed !== 'object') return empty;
   const subConvs = parsed.subagentConversations && typeof parsed.subagentConversations === 'object' ? parsed.subagentConversations : {}, cleanConvs = {};
   for (const [k, v] of Object.entries(parsed.conversations && typeof parsed.conversations === 'object' ? parsed.conversations : {})) if (!subConvs[k]) cleanConvs[k] = v;
@@ -44,7 +44,7 @@ function markSubagentInState(state, convId, meta = {}) {
   if (state.conversations[convId]) delete state.conversations[convId];
 }
 function skipIfSubagent(state, target, filePath) {
-  const id = typeof target === 'string' ? target : (target?.conversationId || 'default'), had = Boolean(state.subagentConversations[id]);
+  const id = typeof target === 'string' ? target : extractConvId(target), had = Boolean(state.subagentConversations[id]);
   if (!had && !isKnownSubagent(target, state)) return false;
   if (!had && state.subagentConversations[id]) writeChainState(state, filePath);
   return true;
@@ -54,8 +54,10 @@ export function resolveSubagentContext(conversationId, appDataDir = '', payload 
   if (convId && active?.subagentConversations?.[convId]) return { isSubagent: true, source: 'registry' };
   if (convId && convId !== 'default') {
     if (detectSubagentFromTranscript(convId, { ...payload, appDataDir })) return { isSubagent: true, source: 'transcript' };
-    for (const parentId of Object.keys(active?.conversations || {})) {
-      if (parentId !== 'default' && parentId !== convId && extractSpawnedIdsFromTranscript(resolveBrainTranscriptPath(parentId, appDataDir), parentId).includes(convId)) return { isSubagent: true, source: 'parent-transcript', parent: parentId };
+    const recent = Object.entries(active?.conversations || {}).filter(([pid]) => pid !== 'default' && pid !== convId)
+      .sort((a, b) => String(b[1]?.updatedAt || '').localeCompare(String(a[1]?.updatedAt || ''))).slice(0, 3);
+    for (const [parentId] of recent) {
+      if (extractSpawnedIdsFromTranscript(resolveBrainTranscriptPath(parentId, appDataDir), parentId).includes(convId)) return { isSubagent: true, source: 'parent-transcript', parent: parentId };
     }
   }
   return { isSubagent: false, source: 'none' };
@@ -64,8 +66,8 @@ export function isKnownSubagent(payload = {}, state = null) {
   const p = typeof payload === 'string' ? { conversationId: payload } : (payload || {});
   if (p.isSubagent === true || p.parentConversationId || p.parent_conversation_id || p.invokedBy) return true;
   if (p.subagentType || p.subagent_type || p.agentType || (p.sender && p.sender !== 'user' && p.sender !== 'human')) return true;
-  const convId = typeof p.conversationId === 'string' ? p.conversationId : '';
-  if (!convId) return false;
+  const convId = String(p.conversation_id ?? p.conversationId ?? '').trim();
+  if (!convId || convId === 'default') return false;
   const res = resolveSubagentContext(convId, p.appDataDir || '', p, state);
   if (!res.isSubagent) return false;
   if (res.source !== 'registry') {
@@ -75,10 +77,10 @@ export function isKnownSubagent(payload = {}, state = null) {
   return true;
 }
 export function registerSubagent(convIdOrPayload, meta = {}, filePath = getChainStatePath()) {
-  const isObj = convIdOrPayload && typeof convIdOrPayload === 'object', convId = isObj ? (convIdOrPayload.conversationId || '') : convIdOrPayload;
+  const isObj = convIdOrPayload && typeof convIdOrPayload === 'object', convId = isObj ? extractConvId(convIdOrPayload) : convIdOrPayload;
   const tPath = (isObj ? (convIdOrPayload.transcriptPath || convIdOrPayload.transcript_path) : null) || meta?.parentTranscriptPath || meta?.transcriptPath || '';
   const extraIds = tPath ? extractSpawnedIdsFromTranscript(tPath, typeof convId === 'string' ? convId : '') : [];
-  const targets = isObj ? extraIds : (typeof convId === 'string' && convId ? [convId, ...extraIds] : extraIds);
+  const targets = isObj ? extraIds : (typeof convId === 'string' && convId && convId !== 'default' ? [convId, ...extraIds] : extraIds);
   if (targets.length === 0) return;
   withStateLock(filePath, () => {
     const state = readChainState(filePath);
@@ -117,17 +119,17 @@ export function resetChainState({ conversationId = '', lastUserInput = '', turnA
   });
 }
 export function recordToolCall({ toolName = '', payload = {}, turnAnchor = '', filePath = getChainStatePath() } = {}) {
-  const convId = typeof payload?.conversationId === 'string' && payload.conversationId ? payload.conversationId : 'default', userInput = typeof payload?.lastUserInput === 'string' ? payload.lastUserInput : '';
+  const convId = extractConvId(payload), userInput = typeof payload?.lastUserInput === 'string' ? payload.lastUserInput : '';
   return withStateLock(filePath, () => {
     const state = readChainState(filePath);
     if (skipIfSubagent(state, payload, filePath)) return { allowed: true, count: 0 };
     const prev = state.conversations[convId] || {}, changed = isTurnChanged(prev, userInput, turnAnchor), bare = String(toolName).replace(/^default_api:/i, '').toLowerCase();
+    const isExempt = bare === 'invoke_subagent' || bare === 'ask_question' || bare === 'swarm';
     const resetOrKeep = bare === 'invoke_subagent' ? 0 : (bare === 'ask_question' ? (prev.consecutiveCalls || 0) : (prev.consecutiveCalls || 0) + 1);
-    const nextCount = changed ? 0 : resetOrKeep;
+    const nextCount = changed ? 0 : resetOrKeep, maxCalls = resolveMaxChainCalls();
+    if (Number.isFinite(maxCalls) && nextCount > maxCalls && !isExempt) return { allowed: false, exitCode: 2, count: nextCount, message: `VIOLATION (Rule 04 / Rule 05): Lead tool-chaining bound reached (${maxCalls} consecutive calls).` };
     state.conversations[convId] = buildConvEntry(prev, { count: nextCount, userInput, turnAnchor });
     writeChainState(state, filePath);
-    const maxCalls = resolveMaxChainCalls();
-    if (Number.isFinite(maxCalls) && nextCount > maxCalls && bare !== 'invoke_subagent' && bare !== 'ask_question') return { allowed: false, exitCode: 2, count: nextCount, message: `VIOLATION (Rule 04 / Rule 05): Lead tool-chaining bound reached (${maxCalls} consecutive calls).` };
     return { allowed: true, count: nextCount };
   });
 }

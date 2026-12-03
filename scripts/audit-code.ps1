@@ -24,10 +24,10 @@ $cwdNorm = [System.IO.Path]::GetFullPath($cwd).TrimEnd('\', '/')
 $isProjectGit = [bool]($gitTop -and ([System.IO.Path]::GetFullPath($gitTop).TrimEnd('\', '/') -ne $homeNorm -or $cwdNorm -eq $homeNorm))
 $repoRoot = if ($isProjectGit) { $gitTop } else { $cwd }
 
-$candidateRoots = @("src", "handwriting_system/src", "app", "lib")
+$candidateRoots = @("src", "app", "lib")
 $detectedRoots = @($candidateRoots | Where-Object { Test-Path (Join-Path $repoRoot $_) })
-$srcRegexFwd = '^(?:src|handwriting_system/src|app|lib)/'
-$srcRegexAny = '^(?:src|handwriting_system[\\/]src|app|lib)[\\/]'
+$srcRegexFwd = '^(?:src|app|lib)/'
+$srcRegexAny = '^(?:src|app|lib)[\\/]'
 
 $failures = @()
 $warnings = @()

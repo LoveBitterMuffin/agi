@@ -1,10 +1,7 @@
 ---
 name: academic-fact-verify
 description: Bidirectional epistemic fact-checking without sycophancy, 4-state claim triage ([VERIFIED]..[REFUTED]), multi-source academic literature retrieval, and Carpati L1/L2 distillation.
-when_to_use: "Activated when verifying factual claims, challenging or validating user premises, researching unfamiliar technical/scientific/artistic domains, or ingesting academic literature into Carpati memory."
-allowed-tools: read_file, write_file, edit_file, search_web, call_mcp_tool, run_command
 version: 1.0.0
-priority: HIGH
 ---
 
 # Academic Fact-Checking & Literature Learning Protocol

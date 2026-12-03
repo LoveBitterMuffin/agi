@@ -14,59 +14,51 @@ Supports:
 import subprocess
 import sys
 import json
-import platform
+import os
 import shutil
 from pathlib import Path
 from datetime import datetime
 
 # Fix Windows console encoding
-try:
-    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-except:
-    pass
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+
+def _detect_node_linters(project_path: Path) -> list:
+    package_json = project_path / "package.json"
+    if not package_json.exists():
+        return []
+    linters = []
+    try:
+        pkg = json.loads(package_json.read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError) as exc:
+        sys.stderr.write(f"[WARN] Could not parse package.json: {exc}\n")
+        return linters
+    scripts = pkg.get("scripts", {})
+    deps = {**pkg.get("dependencies", {}), **pkg.get("devDependencies", {})}
+    if "lint" in scripts:
+        linters.append({"name": "npm lint", "cmd": ["npm", "run", "lint"]})
+    elif "eslint" in deps:
+        linters.append({"name": "eslint", "cmd": ["npx", "eslint", "."]})
+    if "typescript" in deps or (project_path / "tsconfig.json").exists():
+        linters.append({"name": "tsc", "cmd": ["npx", "tsc", "--noEmit"]})
+    return linters
 
 
 def detect_project_type(project_path: Path) -> dict:
-    """Detect project type and available linters."""
-    result = {
-        "type": "unknown",
-        "linters": []
-    }
-    
-    # Node.js project
-    package_json = project_path / "package.json"
-    if package_json.exists():
-        result["type"] = "node"
-        try:
-            pkg = json.loads(package_json.read_text(encoding='utf-8'))
-            scripts = pkg.get("scripts", {})
-            deps = {**pkg.get("dependencies", {}), **pkg.get("devDependencies", {})}
-            
-            # Check for lint script
-            if "lint" in scripts:
-                result["linters"].append({"name": "npm lint", "cmd": ["npm", "run", "lint"]})
-            elif "eslint" in deps:
-                result["linters"].append({"name": "eslint", "cmd": ["npx", "eslint", "."]})
-            
-            # Check for TypeScript
-            if "typescript" in deps or (project_path / "tsconfig.json").exists():
-                result["linters"].append({"name": "tsc", "cmd": ["npx", "tsc", "--noEmit"]})
-                
-        except:
-            pass
-    
-    # Python project
+    """Detect project type and available linters (supports monorepos)."""
+    types, linters = [], []
+    if (project_path / "package.json").exists():
+        types.append("node")
+        linters.extend(_detect_node_linters(project_path))
     if (project_path / "pyproject.toml").exists() or (project_path / "requirements.txt").exists():
-        result["type"] = "python"
-        
-        # Check for ruff
-        result["linters"].append({"name": "ruff", "cmd": ["ruff", "check", "."]})
-        
-        # Check for mypy
+        types.append("python")
+        linters.append({"name": "ruff", "cmd": ["ruff", "check", "."]})
         if (project_path / "mypy.ini").exists() or (project_path / "pyproject.toml").exists():
-            result["linters"].append({"name": "mypy", "cmd": ["mypy", "."]})
-    
-    return result
+            linters.append({"name": "mypy", "cmd": ["mypy", "."]})
+    return {"type": "+".join(types) if types else "unknown", "linters": linters}
 
 
 def run_linter(linter: dict, cwd: Path) -> dict:
@@ -84,7 +76,7 @@ def run_linter(linter: dict, cwd: Path) -> dict:
         # Resolve executable safely without shell=True
         executable = shutil.which(cmd[0]) or cmd[0]
         full_cmd = [executable] + cmd[1:]
-        if platform.system() == "Windows" and executable.lower().endswith((".cmd", ".bat")):
+        if os.name == "nt" and executable.lower().endswith((".cmd", ".bat")):
             full_cmd = ["cmd.exe", "/d", "/c"] + full_cmd
         
         proc = subprocess.run(
@@ -114,6 +106,9 @@ def run_linter(linter: dict, cwd: Path) -> dict:
 
 def main():
     project_path = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+    if not project_path.is_dir():
+        print(json.dumps({"script": "lint_runner", "error": f"Directory not found: {project_path}", "passed": False}))
+        sys.exit(2)
     
     print(f"\n{'='*60}")
     print(f"[LINT RUNNER] Unified Linting")

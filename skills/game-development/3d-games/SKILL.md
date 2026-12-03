@@ -1,7 +1,7 @@
 ---
 name: 3d-games
 description: 3D game development principles. Rendering, shaders, physics, cameras.
-allowed-tools: read_file, write_file, edit_file, run_command
+version: 1.0.0
 ---
 
 # 3D Game Development

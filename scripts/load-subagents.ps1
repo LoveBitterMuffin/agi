@@ -1,7 +1,7 @@
 # load-subagents.ps1 - Dynamic Discovery and Registration Linter for Antigravity Subagents
 param(
     [string]$WorkspaceRoot = ".",
-    [string]$GlobalPluginsDir = "$HOME\.gemini\config\plugins"
+    [string]$GlobalPluginsDir = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -55,14 +55,19 @@ if ($localTargetDir) {
     }
 }
 
-# 2. Plugin Local Agents (relative to PSScriptRoot) or Global Plugins (~/.gemini/config/plugins/*/agents/*.md -> fallback subagents/*.md)
+# 2. Plugin Local Agents (relative to PLUGIN_ROOT / PSScriptRoot) or Global Plugins
 $pluginDirs = @()
-if (Test-Path $GlobalPluginsDir) {
-    $pluginDirs += @(Get-ChildItem -Path $GlobalPluginsDir -Directory -ErrorAction SilentlyContinue)
+if ($env:PLUGIN_ROOT -and (Test-Path $env:PLUGIN_ROOT)) {
+    $pluginDirs += [System.IO.DirectoryInfo]::new($env:PLUGIN_ROOT)
 }
 $parentPlugin = Split-Path -Parent $PSScriptRoot
 if ($parentPlugin -and (Test-Path $parentPlugin)) {
-    $pluginDirs = @([System.IO.DirectoryInfo]::new($parentPlugin)) + $pluginDirs
+    $pluginDirs += [System.IO.DirectoryInfo]::new($parentPlugin)
+}
+$homeDir = if ($HOME) { $HOME } elseif ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
+$resolvedGlobal = if ($GlobalPluginsDir) { $GlobalPluginsDir } elseif ($homeDir) { Join-Path $homeDir ".gemini/config/plugins" } else { "" }
+if ($resolvedGlobal -and (Test-Path $resolvedGlobal)) {
+    $pluginDirs += @(Get-ChildItem -Path $resolvedGlobal -Directory -ErrorAction SilentlyContinue)
 }
 
 $seenPluginScopes = [System.Collections.Generic.HashSet[string]]::new()

@@ -9,7 +9,7 @@ const CODE_FEATURE_RE = /(?:сделай|создай|добавь|почини|
 const RL_CONTEXT_RE = /(?:rl-|оцените|taste|стил|эстетик|подач|score|вкус|ритм)/iu;
 const POS_RL_RE = /(?:^|[^\d-])\+1(?!\d)|\breinforce\b|закрепить/iu;
 const NEG_RL_RE = /(?:^|[^\d])-1(?!\d)|\bpenalize\b|отклонить/iu;
-const PIVOT_RL_RE = /(?:^|[^\d.])0(?![\d.])|\bpivot\b|скорректировать/iu;
+const PIVOT_RL_RE = /(?:^\s*0\s*$|[\[(]\s*0\s*[\])]|(?:^|\s)0(?=\s*[—:-])|\bpivot\b|скорректировать)/iu;
 const UI_EDITORIAL_EXT_RE = /\.(?:tsx|jsx|css|scss|html|vue|svelte|md)$/i;
 
 export function classifyUserIntent(userInput = '') {

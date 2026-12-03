@@ -19,11 +19,6 @@ function isMain(metaUrl) {
 
 export function prepareFileBuffer(srcPath) {
   let buf = fs.readFileSync(srcPath);
-  const hasNonAscii = srcPath.toLowerCase().endsWith('.ps1') && buf.some((b) => b >= 0x80);
-  if (hasNonAscii) {
-    while (buf.length >= 6 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf && buf[3] === 0xef && buf[4] === 0xbb && buf[5] === 0xbf) buf = buf.subarray(3);
-    return buf;
-  }
   while (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) buf = buf.subarray(3);
   return buf;
 }

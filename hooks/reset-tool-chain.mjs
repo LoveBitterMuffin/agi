@@ -6,26 +6,32 @@ import { resolveTranscriptPath } from './memory-bootstrap.mjs';
 import { readChainState, resetChainState } from './tool-chain-state.mjs';
 import { inspectTurnTranscript } from './quad-loop-guard.mjs';
 
+function rawConvId(payload) {
+  const id = payload?.conversation_id ?? payload?.conversationId;
+  return typeof id === 'string' ? id.trim() : '';
+}
+
+function hasPendingStopRetries(entry) {
+  return Boolean(entry && (entry.stopTelemetryRetries > 0 || entry.stopGate3Retries > 0 || entry.stopRlRetries > 0));
+}
+
 function getResetDecision(payload, turnAnchor) {
-  const convId = typeof payload?.conversationId === 'string' ? payload.conversationId : '';
+  const convId = rawConvId(payload);
   if ('terminationReason' in payload) {
     if (!convId) return { shouldReset: false, resetTurn: false };
     const entry = readChainState().conversations?.[convId];
-    if (entry && (entry.stopTelemetryRetries > 0 || entry.stopGate3Retries > 0)) {
-      return { shouldReset: false, resetTurn: false };
-    }
+    if (hasPendingStopRetries(entry)) return { shouldReset: false, resetTurn: false };
     return { shouldReset: true, resetTurn: false };
   }
   const userInput = typeof payload?.lastUserInput === 'string' ? payload.lastUserInput : '';
   const entry = convId ? readChainState().conversations?.[convId] : null;
-  const prevAnchor = entry?.lastTurnAnchor || '';
-  const prevInput = entry?.telemetryUserInput || entry?.lastUserInput || '';
+  const prevAnchor = entry?.lastTurnAnchor || '', prevInput = entry?.telemetryUserInput || entry?.lastUserInput || '';
   const anchorChanged = Boolean(turnAnchor && prevAnchor && turnAnchor !== prevAnchor);
   const textChanged = Boolean(userInput && prevInput && prevInput !== userInput);
   const inputChanged = anchorChanged || textChanged;
 
   if (payload?.invocationNum === 0) {
-    return { shouldReset: true, resetTurn: inputChanged || (entry?.stopTelemetryRetries ?? 0) === 0 };
+    return { shouldReset: true, resetTurn: inputChanged || !hasPendingStopRetries(entry) };
   }
   if (!convId || !userInput) return { shouldReset: false, resetTurn: false };
   if (!entry || inputChanged) return { shouldReset: true, resetTurn: inputChanged };
@@ -40,7 +46,6 @@ async function main() {
   } catch (err) {
     console.error(`Antigravity reset hook warning: ${err.message}`);
   }
-
   const userInput = typeof payload?.lastUserInput === 'string' ? payload.lastUserInput : '';
   const tPath = resolveTranscriptPath(payload);
   const transcript = tPath ? inspectTurnTranscript(tPath, userInput) : null;
@@ -48,14 +53,10 @@ async function main() {
   const { shouldReset, resetTurn } = getResetDecision(payload, turnAnchor);
 
   if (shouldReset) {
-    const convId = typeof payload?.conversationId === 'string' && payload.conversationId ? payload.conversationId : 'default';
-    resetChainState({ conversationId: convId, lastUserInput: userInput, turnAnchor, resetTurn });
+    resetChainState({ conversationId: rawConvId(payload) || 'default', lastUserInput: userInput, turnAnchor, resetTurn });
   }
-
   process.stdout.write('{}');
   return 0;
 }
 
-if (isMainModule(import.meta.url)) {
-  process.exitCode = await main();
-}
+if (isMainModule(import.meta.url)) process.exitCode = await main();

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { syncWorkspace } from '../scripts/sync-workspace-core.mjs';
-import { PLUGIN_ROOT, isExplicitWorkspaceTarget, isMainModule, isProjectRoot, readStdinText, resolveWorkspaceRoot, samePath, tryParseJson } from './fs-atomic.mjs';
+import { extractConvId, PLUGIN_ROOT, isExplicitWorkspaceTarget, isMainModule, isProjectRoot, readStdinText, resolveWorkspaceRoot, samePath, tryParseJson } from './fs-atomic.mjs';
 import { buildL0Brief, ensureCarpatiMemory } from './memory-bootstrap.mjs';
 import { buildTasteL0Brief } from './taste-ledger.mjs';
 import { resetChainState } from './tool-chain-state.mjs';
@@ -53,7 +53,7 @@ async function main() {
     try { memRes = ensureCarpatiMemory(workspace); } catch (err) { console.error(`SessionStart memory init warning: ${err.message}`); }
   }
   const brief = safe ? buildL0Brief(workspace) : buildTasteL0Brief({ maxLines: 10 });
-  const convId = typeof payload?.conversationId === 'string' && payload.conversationId.trim() ? payload.conversationId.trim() : 'default';
+  const convId = extractConvId(payload);
   resetChainState({
     conversationId: convId, resetTurn: true, resetSession: true,
     sessionPatch: { memoryInitialized: Boolean(safe && (memRes.initialized || fs.existsSync(path.join(workspace, 'memory')))), memoryBriefInjected: Boolean(safe && brief) }

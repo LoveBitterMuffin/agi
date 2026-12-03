@@ -17,6 +17,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 SKIP_DIRS = {
     ".git",
     ".next",
@@ -36,7 +41,7 @@ def _source_files(project: Path, suffixes: set[str]) -> list[Path]:
     for path in project.rglob("*"):
         if not path.is_file() or path.suffix.lower() not in suffixes:
             continue
-        if any(part in SKIP_DIRS for part in path.parts):
+        if any(part in SKIP_DIRS for part in path.relative_to(project).parts):
             continue
         if path.name.endswith(".d.ts"):
             continue
@@ -58,7 +63,7 @@ def _run_typescript_compilers(project: Path) -> list[dict[str, Any]]:
     tsconfigs = [
         path
         for path in project.rglob("tsconfig.json")
-        if not any(part in SKIP_DIRS for part in path.parts)
+        if not any(part in SKIP_DIRS for part in path.relative_to(project).parts)
     ]
     for tsconfig in sorted(tsconfigs):
         compiler = _local_tsc(tsconfig)
@@ -70,6 +75,8 @@ def _run_typescript_compilers(project: Path) -> list[dict[str, Any]]:
             cwd=tsconfig.parent,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             check=False,
             timeout=180,
         )

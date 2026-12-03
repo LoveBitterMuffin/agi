@@ -9,6 +9,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from frontmatter_utils import extract_frontmatter_raw, fallback_frontmatter as _fallback_frontmatter
+
 try:
     import yaml  # type: ignore
 except ImportError:  # pragma: no cover
@@ -18,25 +20,10 @@ SEMVER_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-
 
 
 def extract_frontmatter(path: Path) -> str:
-    text = path.read_text("utf-8", errors="replace").replace("\r\n", "\n")
-    if not text.startswith("---\n"):
-        raise ValueError(f"Missing YAML frontmatter: {path}")
-    end = text.find("\n---\n", 4)
-    if end < 0:
-        raise ValueError(f"Unterminated YAML frontmatter: {path}")
-    return text[4:end]
-
-
-def _fallback_frontmatter(raw: str) -> dict[str, Any]:
-    data: dict[str, Any] = {}
-    for line in raw.splitlines():
-        if not line or line[0].isspace() or line.lstrip().startswith("#"):
-            continue
-        match = re.match(r"^([A-Za-z0-9_-]+):\s*(.*)$", line)
-        if match:
-            key, value = match.groups()
-            data[key] = value.strip().strip('"\'')
-    return data
+    raw = extract_frontmatter_raw(path)
+    if raw is None:
+        raise ValueError(f"Missing or unterminated YAML frontmatter: {path}")
+    return raw
 
 
 def load_frontmatter(path: Path) -> dict[str, Any]:
@@ -120,7 +107,7 @@ def _runtime_manifest(root: Path, plugin_data: dict[str, Any] | None = None) -> 
         hooks_path = root / "hooks.json"
         if hooks_path.is_file():
             hooks_data = json.loads(hooks_path.read_text("utf-8"))
-            section = hooks_data.get("auc") or hooks_data.get("agi") or {}
+            section = hooks_data.get("auc") if isinstance(hooks_data.get("auc"), dict) else hooks_data
             runtime["hooksPath"] = "hooks.json"
             runtime["hookEvents"] = sorted(k for k in section if k != "enabled") if isinstance(section, dict) else []
         return runtime
@@ -187,7 +174,7 @@ def _collect_workflows(root: Path, default_version: str) -> dict[str, dict[str, 
 def _collect_rules(root: Path, default_version: str) -> dict[str, dict[str, Any]]:
     rules: dict[str, dict[str, Any]] = {}
     for path in sorted((root / "rules").glob("*.md")):
-        if path.name == "AGENTS.md":
+        if path.name in {"AGENTS.md", "GEMINI.md"} and extract_frontmatter_raw(path) is None:
             continue
         data = load_frontmatter(path)
         rules[path.stem] = {

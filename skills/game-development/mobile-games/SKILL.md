@@ -1,7 +1,7 @@
 ---
 name: mobile-games
 description: Mobile game development principles. Touch input, battery, performance, app stores.
-allowed-tools: read_file, write_file, edit_file, run_command
+version: 1.0.0
 ---
 
 # Mobile Game Development

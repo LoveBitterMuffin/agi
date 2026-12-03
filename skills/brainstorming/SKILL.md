@@ -1,8 +1,6 @@
 ---
 name: brainstorming
 description: Socratic questioning protocol + user communication. MANDATORY for complex requests, new features, or unclear requirements. Includes progress reporting and error handling.
-when_to_use: "When exploring options before implementation, clarifying requirements, or when the user needs creative problem-solving. Use with /brainstorm workflow."
-allowed-tools: read_file, run_command
 version: 1.0.0
 ---
 
@@ -28,7 +26,7 @@ version: 1.0.0
 > Before asking questions, check if past context exists:
 
 ```
-0. CHECK MEMORY — Does .agents/memory/MEMORY.md exist?
+0. CHECK MEMORY — Does memory/MEMORY.md exist?
    → YES: Read index. Apply relevant past decisions silently.
           Skip questions already answered in memory.
    → NO: Proceed with standard Socratic Gate.
@@ -37,7 +35,7 @@ version: 1.0.0
 ### 🚫 MANDATORY: 3 Questions Before Implementation
 
 1. **STOP** - Do NOT start coding
-2. **CHECK** - Read `.agents/memory/` for past context on this topic
+2. **CHECK** - Read `memory/` for past context on this topic
 3. **ASK** - Minimum 3 questions (skip any already answered via memory):
    - 🎯 Purpose: What problem are you solving?
    - 👥 Users: Who will use this?
@@ -176,3 +174,10 @@ version: 1.0.0
 | "I think" phrases | Uncertainty → Ask instead |
 
 ---
+
+## Structured Option Exploration (`/brainstorming` Mode)
+
+When exploring architecture or feature options before committing to implementation (no code, honest trade-offs):
+1. **Understand Goal:** Problem, target users, constraints.
+2. **Generate Options:** Present at least 3 distinct approaches (Option A, B, C) with Pros, Cons, and Effort (`Low | Medium | High`).
+3. **Compare & Recommend:** Summarize trade-offs and recommend one option with clear reasoning; defer the final choice to the user.

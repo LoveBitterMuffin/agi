@@ -71,6 +71,88 @@ import re
 import json
 from pathlib import Path
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+
+def _safe_float(val: str) -> float | None:
+    try:
+        return float(val)
+    except ValueError:
+        return None
+
+
+def _safe_int(val: str, base: int = 10) -> int | None:
+    try:
+        return int(val, base)
+    except ValueError:
+        return None
+
+
+def _read_mobile_file(filepath: str) -> str | None:
+    try:
+        with open(filepath, 'r', encoding='utf-8', errors='replace') as f:
+            return f.read()
+    except OSError as exc:
+        sys.stderr.write(f"[WARN] Could not read {filepath}: {exc}\n")
+        return None
+
+
+def _check_mobile_typography(auditor, filename: str, content: str) -> None:
+    for lh in re.findall(r'lineHeight:\s*([\d.]+)', content):
+        val = _safe_float(lh)
+        if val is not None and val > 1.8:
+            auditor.warnings.append(f"[Typography] {filename}: lineHeight {lh} too high for mobile. Mobile text needs tighter spacing (1.3-1.5).")
+    for fs in re.findall(r'fontSize:\s*([\d.]+)', content):
+        size = _safe_float(fs)
+        if size is None:
+            continue
+        if size < 12:
+            auditor.warnings.append(f"[Typography] {filename}: fontSize {size}px below 12px minimum readability.")
+        elif size > 32:
+            auditor.warnings.append(f"[Typography] {filename}: fontSize {size}px very large. Consider using responsive scaling.")
+
+
+def _check_ios_and_modular_scale(auditor, filename: str, content: str, is_react_native: bool) -> None:
+    font_sizes = [v for s in re.findall(r'fontSize:\s*(\d+(?:\.\d+)?)', content) if (v := _safe_float(s)) is not None]
+    if is_react_native and len(font_sizes) > 3:
+        ios_scale = [34, 28, 22, 20, 17, 16, 15, 13, 12, 11]
+        matching = sum(1 for sz in font_sizes if any(abs(sz - ref) < 1 for ref in ios_scale))
+        if matching < len(font_sizes) / 2:
+            auditor.warnings.append(f"[iOS Typography] {filename}: Font sizes don't match iOS type scale. Consider iOS text styles for native feel.")
+    sorted_sizes = sorted(set(font_sizes))
+    if len(sorted_sizes) <= 3:
+        return
+    ratios = [sorted_sizes[i] / sorted_sizes[i - 1] for i in range(1, len(sorted_sizes)) if sorted_sizes[i - 1] > 0]
+    common = {1.125, 1.2, 1.25, 1.333, 1.5}
+    if any(not any(abs(r - cr) < 0.03 for cr in common) for r in ratios[:3]):
+        auditor.warnings.append(f"[Typography] {filename}: Font sizes may not follow modular scale. Consider consistent ratio.")
+
+
+def _check_mobile_weights(auditor, filename: str, content: str) -> None:
+    weight_map = {'normal': '400', 'light': '300', 'medium': '500', 'bold': '700'}
+    weights = re.findall(r'fontWeight:\s*["\']?(\d+|normal|bold|medium|light)', content)
+    numeric = [n for w in weights if (n := _safe_int(weight_map.get(w.lower(), w))) is not None]
+    bold_count = sum(1 for w in numeric if w >= 700)
+    regular_count = sum(1 for w in numeric if 400 <= w < 500)
+    if bold_count > regular_count:
+        auditor.warnings.append(f"[Mobile Typography] {filename}: More bold weights than regular. Mobile typography should be regular-dominant for readability.")
+
+
+def _count_saturated_hex(content: str) -> int:
+    saturated = 0
+    for r, g, b in re.findall(r'#([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})', content):
+        vals = [_safe_int(r, 16), _safe_int(g, 16), _safe_int(b, 16)]
+        if any(v is None for v in vals):
+            continue
+        max_val, min_val = max(vals), min(vals)  # type: ignore[type-var]
+        if max_val > 0 and (max_val - min_val) / max_val > 0.8:
+            saturated += 1
+    return saturated
+
+
 class MobileAuditor:
     def __init__(self):
         self.issues = []
@@ -79,10 +161,8 @@ class MobileAuditor:
         self.files_checked = 0
 
     def audit_file(self, filepath: str) -> None:
-        try:
-            with open(filepath, 'r', encoding='utf-8', errors='replace') as f:
-                content = f.read()
-        except:
+        content = _read_mobile_file(filepath)
+        if content is None:
             return
 
         self.files_checked += 1
@@ -253,20 +333,8 @@ class MobileAuditor:
             if has_font_sizes and not has_scaling:
                 self.warnings.append(f"[Typography] {filename}: Fixed font sizes without scaling support. Consider allowFontScaling for accessibility.")
 
-        # 4.3 Mobile Line Height Check
-        line_heights = re.findall(r'lineHeight:\s*([\d.]+)', content)
-        for lh in line_heights:
-            if float(lh) > 1.8:
-                self.warnings.append(f"[Typography] {filename}: lineHeight {lh} too high for mobile. Mobile text needs tighter spacing (1.3-1.5).")
-
-        # 4.4 Font Size Limits
-        font_sizes = re.findall(r'fontSize:\s*([\d.]+)', content)
-        for fs in font_sizes:
-            size = float(fs)
-            if size < 12:
-                self.warnings.append(f"[Typography] {filename}: fontSize {size}px below 12px minimum readability.")
-            elif size > 32:
-                self.warnings.append(f"[Typography] {filename}: fontSize {size}px very large. Consider using responsive scaling.")
+        # 4.3-4.4 Mobile Line Height & Font Size Limits
+        _check_mobile_typography(self, filename, content)
 
         # --- 5. MOBILE COLOR SYSTEM CHECKS ---
 
@@ -342,82 +410,25 @@ class MobileAuditor:
         if has_push and not has_push_handler:
             self.warnings.append(f"[Push] {filename}: Push notifications imported but no handler found. May miss notifications.")
 
-        # --- 9. EXTENDED MOBILE TYPOGRAPHY CHECKS ---
-
-        # 9.1 iOS Type Scale Check
-        if is_react_native:
-            # Check for iOS text styles that match HIG
-            has_large_title = bool(re.search(r'fontSize:\s*34|largeTitle|font-weight:\s*["\']?bold', content))
-            has_title_1 = bool(re.search(r'fontSize:\s*28', content))
-            has_headline = bool(re.search(r'fontSize:\s*17.*semibold|headline', content))
-            has_body = bool(re.search(r'fontSize:\s*17.*regular|body', content))
-
-            # Check if following iOS scale roughly
-            font_sizes = re.findall(r'fontSize:\s*([\d.]+)', content)
-            ios_scale_sizes = [34, 28, 22, 20, 17, 16, 15, 13, 12, 11]
-            matching_ios = sum(1 for size in font_sizes if any(abs(float(size) - ios_size) < 1 for ios_size in ios_scale_sizes))
-
-            if len(font_sizes) > 3 and matching_ios < len(font_sizes) / 2:
-                self.warnings.append(f"[iOS Typography] {filename}: Font sizes don't match iOS type scale. Consider iOS text styles for native feel.")
+        # 9.1 & 9.3 iOS & Modular Scale Checks
+        _check_ios_and_modular_scale(self, filename, content, is_react_native)
 
         # 9.2 Android Material Type Scale Check
-        if is_react_native:
-            # Check for Material 3 text styles
-            has_display = bool(re.search(r'fontSize:\s*[456][0-9]|display', content))
-            has_headline_material = bool(re.search(r'fontSize:\s*[23][0-9]|headline', content))
-            has_title_material = bool(re.search(r'fontSize:\s*2[12][0-9].*medium|title', content))
-            has_body_material = bool(re.search(r'fontSize:\s*1[456].*regular|body', content))
-            has_label = bool(re.search(r'fontSize:\s*1[1234].*medium|label', content))
-
-            # Check if using sp (scale-independent pixels)
-            uses_sp = bool(re.search(r'\d+\s*sp\b', content))
-            if has_display or has_headline_material:
-                if not uses_sp:
-                    self.warnings.append(f"[Android Typography] {filename}: Material typography detected without sp units. Use sp for text to respect user font size preferences.")
-
-        # 9.3 Modular Scale Check
-        # Check if font sizes follow modular scale
-        font_sizes = re.findall(r'fontSize:\s*(\d+(?:\.\d+)?)', content)
-        if len(font_sizes) > 3:
-            sorted_sizes = sorted(set([float(s) for s in font_sizes]))
-            ratios = []
-            for i in range(1, len(sorted_sizes)):
-                if sorted_sizes[i-1] > 0:
-                    ratios.append(sorted_sizes[i] / sorted_sizes[i-1])
-
-            # Common ratios: 1.125, 1.2, 1.25, 1.333, 1.5
-            common_ratios = {1.125, 1.2, 1.25, 1.333, 1.5}
-            for ratio in ratios[:3]:
-                if not any(abs(ratio - cr) < 0.03 for cr in common_ratios):
-                    self.warnings.append(f"[Typography] {filename}: Font sizes may not follow modular scale (ratio: {ratio:.2f}). Consider consistent ratio.")
-                    break
+        has_display = bool(re.search(r'fontSize:\s*[456][0-9]|display', content))
+        has_headline_material = bool(re.search(r'fontSize:\s*[23][0-9]|headline', content))
+        uses_sp = bool(re.search(r'\d+\s*sp\b', content))
+        if is_react_native and (has_display or has_headline_material) and not uses_sp:
+            self.warnings.append(f"[Android Typography] {filename}: Material typography detected without sp units. Use sp for text to respect user font size preferences.")
 
         # 9.4 Line Length Check (Mobile-specific)
-        # Mobile text should be 40-60 characters max
-        if is_react_native:
-            has_long_text = bool(re.search(r'<Text[^>]*>[^<]{40,}', content))
-            has_max_width = bool(re.search(r'maxWidth|max-w-\d+|width:\s*["\']?\d+', content))
-            if has_long_text and not has_max_width:
-                self.warnings.append(f"[Mobile Typography] {filename}: Text without max-width constraint. Mobile text should be 40-60 characters per line for readability.")
+        has_long_text = bool(re.search(r'<Text[^>]*>[^<]{40,}', content))
+        has_max_width = bool(re.search(r'maxWidth|max-w-\d+|width:\s*["\']?\d+', content))
+        if is_react_native and has_long_text and not has_max_width:
+            self.warnings.append(f"[Mobile Typography] {filename}: Text without max-width constraint. Mobile text should be 40-60 characters per line for readability.")
 
         # 9.5 Font Weight Pattern Check
-        # Check for font weight distribution
         if is_react_native:
-            font_weights = re.findall(r'fontWeight:\s*["\']?(\d+|normal|bold|medium|light)', content)
-            weight_map = {'normal': '400', 'light': '300', 'medium': '500', 'bold': '700'}
-            numeric_weights = []
-            for w in font_weights:
-                val = weight_map.get(w.lower(), w)
-                try:
-                    numeric_weights.append(int(val))
-                except:
-                    pass
-
-            # Check if overusing bold (mobile should be regular-dominant)
-            bold_count = sum(1 for w in numeric_weights if w >= 700)
-            regular_count = sum(1 for w in numeric_weights if 400 <= w < 500)
-            if bold_count > regular_count:
-                self.warnings.append(f"[Mobile Typography] {filename}: More bold weights than regular. Mobile typography should be regular-dominant for readability.")
+            _check_mobile_weights(self, filename, content)
 
         # --- 10. EXTENDED MOBILE COLOR SYSTEM CHECKS ---
 
@@ -433,22 +444,7 @@ class MobileAuditor:
             self.warnings.append(f"[Mobile Color] {filename}: Consider OLED-optimized dark backgrounds (#121212 Android, #000000 iOS) for battery savings.")
 
         # 10.2 Saturated Color Detection (Battery)
-        # Highly saturated colors consume more power on OLED
-        hex_colors = re.findall(r'#([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})', content)
-        saturated_count = 0
-        for r, g, b in hex_colors:
-            # Convert to RGB 0-255
-            try:
-                r_val, g_val, b_val = int(r, 16), int(g, 16), int(b, 16)
-                max_val = max(r_val, g_val, b_val)
-                min_val = min(r_val, g_val, b_val)
-                # Saturation = (max - min) / max
-                if max_val > 0:
-                    saturation = (max_val - min_val) / max_val
-                    if saturation > 0.8:  # Highly saturated
-                        saturated_count += 1
-            except:
-                pass
+        saturated_count = _count_saturated_hex(content)
 
         if saturated_count > 10:
             self.warnings.append(f"[Mobile Color] {filename}: {saturated_count} highly saturated colors detected. Desaturated colors save battery on OLED screens.")
@@ -631,9 +627,12 @@ class MobileAuditor:
 def main():
     if len(sys.argv) < 2:
         print("Usage: python mobile_audit.py <directory>")
-        sys.exit(1)
+        sys.exit(2)
 
     path = sys.argv[1]
+    if not os.path.exists(path):
+        sys.stderr.write(f"[ERROR] Path not found: {path}\n")
+        sys.exit(2)
     is_json = "--json" in sys.argv
 
     auditor = MobileAuditor()
@@ -665,6 +664,4 @@ def main():
 
 
 if __name__ == "__main__":
-    # Fix missing import
-    import re
     main()

@@ -30,7 +30,7 @@ Analysis:
 4. Present plan to user & get approval
 5. Apply changes with specialist agents
 6. Test & validate (lint, typecheck, unit tests)
-7. Start preview (python .agents/scripts/auto_preview.py)
+7. Start preview (python scripts/auto_preview.py)
 ```
 
 

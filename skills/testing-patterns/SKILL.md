@@ -1,8 +1,6 @@
 ---
 name: testing-patterns
 description: Testing patterns and principles. Unit, integration, mocking strategies.
-when_to_use: "When writing unit tests, integration tests, choosing testing frameworks, or implementing mocking strategies."
-allowed-tools: read_file, write_file, edit_file, run_command
 version: 1.0.0
 ---
 

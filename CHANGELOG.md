@@ -5,6 +5,15 @@ All notable changes to the **AUC** (`antigravity-unified-core`) plugin will be d
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] - 2026-12-03
+
+### Security
+- **SPEC-2026-004 (Phase 1 Hardening):** Strengthened `hooks/command-guard.mjs` and hook state isolation (`hooks/fs-atomic.mjs`, `hooks/gate-lifecycle.mjs`) against nested shell wrappers, UTF-16LE Base64 payloads, inline interpreter root deletions, and non-atomic state writes.
+
+### Changed
+- **Antigravity Plugin & Rules Alignment (`SPEC-2026-004`):** Updated `plugin.json` (`1.7.0`, `$schema`, `license`, `keywords`, `github.com/LoveBitterMuffin/auc` URLs, 3-Tier L0/L1/L2 description); removed legacy donor-repo paths and nonexistent tool references from `rules/**`; fixed relative memory links and `../references/mcp-catalog.md`; aligned kebab-case `sub-agent-*` roster and cross-platform `harness/run-harness.mjs` references; removed redundant `rules/references/subagent-contracts.md`.
+- **Carpati 3-Tier Memory & Docs Cleanup:** Unified `memory/` on 3-Tier Carpati Memory (`L0/L1/L2`), linked `RAW-2026-001` in `000_overview.md` (`1.0.1`), logged `[LRN-2026-001]` in `099_learnings.md` (`1.0.1`), updated `memory/Index.md` and `memory/MOC.md`, removed stale `auc-v1.6.0-architecture-report.md`, and updated `README.md` and `.gitignore`.
+
 ## [1.6.1] - 2026-12-03
 
 ### Added
@@ -58,7 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.0.1] - 2026-11-09
 
 ### Added
-- **Carpati 2-Layer Memory Architecture**: Structured L0/L1/L2 memory model with clamped active brief (`<=35` lines), wiki chapters, and immutable raw vault.
+- **Carpati 3-Tier L0/L1/L2 Memory Architecture**: Structured L0/L1/L2 memory model with clamped active brief (`<=35` lines), immutable raw vault (L1), and compiled SemVer wiki chapters (L2).
 - **Dual-Loop Decision Model**: Interactive Gate 0 inquiry pre-selection and Gate 1 formal specification sign-off.
 - **Ponytail 7-Rung Restraint**: Anti-bloat engineering doctrine enforcing code minimalism, stdlib preference, and anti-slop rules.
 - **24-Agent SDLC Specialist Roster**: Comprehensive specialist agent configurations across UI/UX, core engineering, QA, resilience, and product strategy.

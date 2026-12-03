@@ -4,7 +4,7 @@
 
 Before planning or delegation:
 
-- Read `.agents/ARCHITECTURE.md` and `.agents/antigravity.json` when present.
+- Read `AGENTS.md`, `memory/Index.md`, and `memory/logs/ActiveSprintLog.md` when present.
 - Confirm which native agent, task, approval, sandbox, worktree, and cancellation capabilities are available.
 - Do not assume vendor-specific built-in agent names, model tiers, or hidden tools.
 - Identify repository scripts that can produce verification evidence and plan to run them.

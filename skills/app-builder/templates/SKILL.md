@@ -1,7 +1,7 @@
 ---
 name: templates
 description: Project scaffolding templates for new applications. Use when creating new projects from scratch. Contains 13 templates for various tech stacks.
-allowed-tools: read_file, run_command
+version: 1.0.0
 ---
 
 # Project Templates

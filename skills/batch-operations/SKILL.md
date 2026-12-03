@@ -1,10 +1,7 @@
 ---
 name: batch-operations
 description: Apply operations across multiple files simultaneously. Pattern-based bulk modifications, search-and-replace across codebases, consistent changes to many files at once.
-when_to_use: "When the user needs to change multiple files with the same pattern, rename across a codebase, add imports to many files, update versions, or apply consistent modifications. NOT for single-file edits."
-allowed-tools: read_file, write_file, edit_file, run_command
 version: 1.0.0
-effort: medium
 ---
 
 # Batch Operations — Multi-File Changes
@@ -65,7 +62,7 @@ Get-ChildItem -Path src -Recurse -Filter *.ts |
 ```
 
 For structural changes (adding imports, wrapping code):
-- Use the Edit tool on each file
+- Use `edit_file` on each file
 - Process files in a consistent order (alphabetical or by dependency)
 
 ### Step 4: Verify the Batch

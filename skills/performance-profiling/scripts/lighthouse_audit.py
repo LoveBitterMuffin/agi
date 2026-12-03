@@ -7,9 +7,15 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from urllib.parse import urlparse
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 
 def valid_url(value: str) -> str:
@@ -29,18 +35,23 @@ def run_lighthouse(url: str, timeout: int = 180) -> dict:
         fd, raw_path = tempfile.mkstemp(prefix="agkit-lighthouse-", suffix=".json")
         os.close(fd)
         output_path = Path(raw_path)
+        cmd = [
+            executable,
+            url,
+            "--output=json",
+            f"--output-path={output_path}",
+            "--chrome-flags=--headless --no-sandbox --disable-dev-shm-usage",
+            "--only-categories=performance,accessibility,best-practices,seo",
+            "--quiet",
+        ]
+        if os.name == "nt" and executable.lower().endswith((".cmd", ".bat")):
+            cmd = ["cmd.exe", "/d", "/c", *cmd]
         proc = subprocess.run(
-            [
-                executable,
-                url,
-                "--output=json",
-                f"--output-path={output_path}",
-                "--chrome-flags=--headless --no-sandbox --disable-dev-shm-usage",
-                "--only-categories=performance,accessibility,best-practices,seo",
-                "--quiet",
-            ],
+            cmd,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
             check=False,
         )

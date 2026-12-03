@@ -95,6 +95,76 @@ import re
 import json
 from pathlib import Path
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+
+def _safe_float(val: str) -> float | None:
+    try:
+        return float(val)
+    except ValueError:
+        return None
+
+
+def _read_audit_file(filepath: str) -> str | None:
+    try:
+        with open(filepath, 'r', encoding='utf-8', errors='replace') as f:
+            return f.read()
+    except OSError as exc:
+        sys.stderr.write(f"[WARN] Could not read {filepath}: {exc}\n")
+        return None
+
+
+def _safe_int(val: str) -> int | None:
+    try:
+        return int(val)
+    except ValueError:
+        return None
+
+
+def _check_heading_lh(auditor, filename: str, content: str) -> None:
+    if not re.search(r'<h[1-6]|text-(?:xl|2xl|3xl|4xl|5xl|6xl)', content, re.IGNORECASE):
+        return
+    for lh in re.findall(r'(?:leading-|line-height:\s*)([\d.]+)', content):
+        val = _safe_float(lh)
+        if val is not None and val > 1.5:
+            auditor.warnings.append(f"[Typography] {filename}: Heading has line-height {lh} (>1.3). Headings should be tighter (1.1-1.3).")
+
+
+def _extract_weights(content: str) -> list[int]:
+    weight_map = {'thin': '100', 'extralight': '200', 'light': '300', 'normal': '400', 'medium': '500', 'semibold': '600', 'bold': '700', 'extrabold': '800', 'black': '900'}
+    weights = re.findall(r'font-weight:\s*(\d+)|font-(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black)|fw-(\d+)', content, re.IGNORECASE)
+    values = []
+    for w in weights:
+        raw = w[0] or w[1]
+        if raw and (num := _safe_int(weight_map.get(raw.lower(), raw))) is not None:
+            values.append(num)
+    return values
+
+
+def _extract_font_sizes(content: str) -> list[float]:
+    values = []
+    for size, unit in re.findall(r'font-size:\s*(\d+(?:\.\d+)?)(px|rem|em)', content):
+        num = _safe_float(size)
+        if num is not None:
+            values.append(num if unit in ('rem', 'em') else num / 16)
+    return values
+
+
+def _check_durations(auditor, filename: str, content: str) -> None:
+    for duration, unit in re.findall(r'(?:duration|animation-duration|transition-duration):\s*([\d.]+)(s|ms)', content):
+        val = _safe_float(duration)
+        if val is None:
+            continue
+        ms = val * (1000 if unit == 's' else 1)
+        if ms < 50:
+            auditor.warnings.append(f"[Animation] {filename}: Very fast animation ({duration}{unit}). Minimum 50ms for visibility.")
+        elif ms > 1000 and 'transition' in content.lower():
+            auditor.warnings.append(f"[Animation] {filename}: Long transition ({duration}{unit}). Transitions should be 100-300ms for responsiveness.")
+
+
 class UXAuditor:
     def __init__(self):
         self.issues = []
@@ -103,10 +173,9 @@ class UXAuditor:
         self.files_checked = 0
     
     def audit_file(self, filepath: str) -> None:
-        try:
-            with open(filepath, 'r', encoding='utf-8', errors='replace') as f:
-                content = f.read()
-        except: return
+        content = _read_audit_file(filepath)
+        if content is None:
+            return
         
         self.files_checked += 1
         filename = os.path.basename(filepath)
@@ -275,12 +344,7 @@ class UXAuditor:
             self.warnings.append(f"[Typography] {filename}: Text elements found without line-height. Body: 1.4-1.6, Headings: 1.1-1.3")
 
         # Check for heading-specific line height issues
-        if re.search(r'<h[1-6]|text-(?:xl|2xl|3xl|4xl|5xl|6xl)', content, re.IGNORECASE):
-            # Extract line-height values
-            line_heights = re.findall(r'(?:leading-|line-height:\s*)([\d.]+)', content)
-            for lh in line_heights:
-                if float(lh) > 1.5:
-                    self.warnings.append(f"[Typography] {filename}: Heading has line-height {lh} (>1.3). Headings should be tighter (1.1-1.3).")
+        _check_heading_lh(self, filename, content)
 
         # 2.4 Letter Spacing (Tracking)
         # Uppercase without tracking
@@ -294,18 +358,7 @@ class UXAuditor:
                 self.warnings.append(f"[Typography] {filename}: Large display text without tracking-tight. Big text needs -1% to -4% spacing.")
 
         # 2.5 Weight and Emphasis - Contrast levels
-        # Check for adjacent weight levels (poor contrast)
-        weights = re.findall(r'font-weight:\s*(\d+)|font-(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black)|fw-(\d+)', content, re.IGNORECASE)
-        weight_values = []
-        for w in weights:
-            val = w[0] or w[1]
-            if val:
-                # Map named weights to numbers
-                weight_map = {'thin': '100', 'extralight': '200', 'light': '300', 'normal': '400', 'medium': '500', 'semibold': '600', 'bold': '700', 'extrabold': '800', 'black': '900'}
-                val = weight_map.get(val.lower(), val)
-                try:
-                    weight_values.append(int(val))
-                except: pass
+        weight_values = _extract_weights(content)
 
         # Check for adjacent weights (400/500, 500/600, etc.)
         for i in range(len(weight_values) - 1):
@@ -338,14 +391,7 @@ class UXAuditor:
                 self.warnings.append(f"[Typography] {filename}: No h1 found. Each page should have one primary heading.")
 
         # 2.8 Modular Scale - Consistent sizing
-        # Extract font-size values
-        font_sizes = re.findall(r'font-size:\s*(\d+(?:\.\d+)?)(px|rem|em)', content)
-        size_values = []
-        for size, unit in font_sizes:
-            if unit == 'rem' or unit == 'em':
-                size_values.append(float(size))
-            elif unit == 'px':
-                size_values.append(float(size) / 16)  # Normalize to rem
+        size_values = _extract_font_sizes(content)
 
         if len(size_values) > 2:
             # Check if sizes follow a modular scale roughly
@@ -413,15 +459,11 @@ class UXAuditor:
         # --- 3.2 SHADOW HIERARCHY ---
         # Count shadow levels to check for elevation consistency
         shadow_count = len(shadows)
-        if shadow_count > 0:
-            # Check for shadow opacity levels (should indicate hierarchy)
-            opacities = re.findall(r'rgba?\([^)]+,\s*([\d.]+)\)', content)
-            shadow_opacities = [float(o) for o in opacities if float(o) < 0.5]
-            if shadow_count >= 3 and len(shadow_opacities) > 0:
-                # Check if there's variety in shadow opacities for different elevations
-                unique_opacities = len(set(shadow_opacities))
-                if unique_opacities < 2:
-                    self.warnings.append(f"[Visual] {filename}: All shadows at same opacity level. Vary shadow intensity for elevation hierarchy.")
+        # Check for shadow opacity levels (should indicate hierarchy)
+        opacities = re.findall(r'rgba?\([^)]+,\s*([\d.]+)\)', content)
+        shadow_opacities = [v for o in opacities if (v := _safe_float(o)) is not None and v < 0.5]
+        if shadow_count >= 3 and len(set(shadow_opacities)) == 1 and len(shadow_opacities) > 0:
+            self.warnings.append(f"[Visual] {filename}: All shadows at same opacity level. Vary shadow intensity for elevation hierarchy.")
 
         # --- 3.3 GRADIENT CHECKS ---
         # Check for gradient usage
@@ -541,7 +583,7 @@ class UXAuditor:
         # 4.5 WCAG Contrast Pattern Check
         # Look for potential low-contrast combinations
         light_bg_light_text = bool(re.search(r'bg-(?:gray|slate|zinc)-50|bg-white.*text-(?:gray|slate)-[12]', content))
-        dark_bg_dark_text = bool(re.search(r'bg-(?:gray|slate|zinct)-9|bg-black.*text-(?:gray|slate)-[89]', content))
+        dark_bg_dark_text = bool(re.search(r'bg-(?:gray|slate|zinc)-9|bg-black.*text-(?:gray|slate)-[89]', content))
         if light_bg_light_text or dark_bg_dark_text:
             self.warnings.append(f"[Color] {filename}: Possible low-contrast combination detected. Verify WCAG AA (4.5:1 for text).")
 
@@ -561,14 +603,7 @@ class UXAuditor:
         # --- 5. ANIMATION GUIDE (animation-guide.md) ---
 
         # 5.1 Duration Appropriateness
-        # Check for excessively long or short animations
-        durations = re.findall(r'(?:duration|animation-duration|transition-duration):\s*([\d.]+)(s|ms)', content)
-        for duration, unit in durations:
-            duration_ms = float(duration) * (1000 if unit == 's' else 1)
-            if duration_ms < 50:
-                self.warnings.append(f"[Animation] {filename}: Very fast animation ({duration}{unit}). Minimum 50ms for visibility.")
-            elif duration_ms > 1000 and 'transition' in content.lower():
-                self.warnings.append(f"[Animation] {filename}: Long transition ({duration}{unit}). Transitions should be 100-300ms for responsiveness.")
+        _check_durations(self, filename, content)
 
         # 5.2 Easing Function Correctness
         # Check for incorrect easing patterns
@@ -689,9 +724,13 @@ class UXAuditor:
         }
 
 def main():
-    if len(sys.argv) < 2: sys.exit(1)
-    
+    if len(sys.argv) < 2:
+        sys.stderr.write("Usage: python ux_audit.py <path> [--json]\n")
+        sys.exit(2)
     path = sys.argv[1]
+    if not os.path.exists(path):
+        sys.stderr.write(f"[ERROR] Path not found: {path}\n")
+        sys.exit(2)
     is_json = "--json" in sys.argv
     
     auditor = UXAuditor()

@@ -17,7 +17,7 @@ description: Semantic versioning policy, chapter synchronization, and release au
 - **PATCH:** Bugfix, doc clarification, or pointer adjustment.
 
 ## 3. Synchronization & Release Audits (`/release-audit`)
-- Code changes in auto-detected source roots (`src/`, `handwriting_system/src/`, `app/`, `lib/`, `packages/*/src/`) must pair with updates to `memory/wiki/chapters/*.md` and vault pointers (`See memory/raw/vault/RAW-YYYY-NNN_<slug>.md lines X-Y`).
+- Code changes in auto-detected source roots (`src/`, `app/`, `lib/`, `packages/*/src/`) must pair with updates to `memory/wiki/chapters/*.md` and vault pointers (`See memory/raw/vault/RAW-YYYY-NNN_<slug>.md lines X-Y`).
 - Before completing a release:
   1. Verify `git diff` against wiki chapters and bump SemVer.
   2. Sync `memory/Index.md`, `memory/MOC.md`, and `memory/logs/CHANGELOG.md`.

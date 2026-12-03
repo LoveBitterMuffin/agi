@@ -2,48 +2,39 @@
   "auc": {
     "enabled": true,
     "PreToolUse": [
-      { "matcher": "run_command", "hooks": [{ "type": "command", "command": "node hooks/validate-tool-call.mjs", "timeout": 10 }] },
-      { "matcher": "read_file", "hooks": [{ "type": "command", "command": "node hooks/validate-tool-call.mjs", "timeout": 10 }] },
-      { "matcher": "view_file", "hooks": [{ "type": "command", "command": "node hooks/validate-tool-call.mjs", "timeout": 10 }] },
-      { "matcher": "invoke_subagent", "hooks": [{ "type": "command", "command": "node hooks/validate-tool-call.mjs", "timeout": 10 }] },
-      { "matcher": "swarm", "hooks": [{ "type": "command", "command": "node hooks/validate-tool-call.mjs", "timeout": 10 }] },
-      { "matcher": "send_message", "hooks": [{ "type": "command", "command": "node hooks/validate-tool-call.mjs", "timeout": 10 }] },
-      { "matcher": "write_file", "hooks": [{ "type": "command", "command": "node hooks/validate-tool-call.mjs", "timeout": 10 }, { "type": "command", "command": "node hooks/audit-restraint.mjs", "timeout": 10 }] },
-      { "matcher": "edit_file", "hooks": [{ "type": "command", "command": "node hooks/validate-tool-call.mjs", "timeout": 10 }, { "type": "command", "command": "node hooks/audit-restraint.mjs", "timeout": 10 }] },
-      { "matcher": "ask_question", "hooks": [{ "type": "command", "command": "node hooks/validate-tool-call.mjs", "timeout": 10 }] },
-      { "matcher": "create_file", "hooks": [{ "type": "command", "command": "node hooks/validate-tool-call.mjs", "timeout": 10 }, { "type": "command", "command": "node hooks/audit-restraint.mjs", "timeout": 10 }] },
-      { "matcher": "write_to_file", "hooks": [{ "type": "command", "command": "node hooks/validate-tool-call.mjs", "timeout": 10 }, { "type": "command", "command": "node hooks/audit-restraint.mjs", "timeout": 10 }] },
-      { "matcher": "replace_file_content", "hooks": [{ "type": "command", "command": "node hooks/validate-tool-call.mjs", "timeout": 10 }, { "type": "command", "command": "node hooks/audit-restraint.mjs", "timeout": 10 }] },
-      { "matcher": "multi_replace_file_content", "hooks": [{ "type": "command", "command": "node hooks/validate-tool-call.mjs", "timeout": 10 }, { "type": "command", "command": "node hooks/audit-restraint.mjs", "timeout": 10 }] }
+      { "matcher": "run_command", "hooks": [{ "type": "command", "command": "node ./hooks/validate-tool-call.mjs", "timeout": 10 }] },
+      { "matcher": "read_file", "hooks": [{ "type": "command", "command": "node ./hooks/validate-tool-call.mjs", "timeout": 10 }] },
+      { "matcher": "write_file", "hooks": [{ "type": "command", "command": "node ./hooks/validate-tool-call.mjs", "timeout": 10 }, { "type": "command", "command": "node ./hooks/audit-restraint.mjs", "timeout": 10 }] },
+      { "matcher": "edit_file", "hooks": [{ "type": "command", "command": "node ./hooks/validate-tool-call.mjs", "timeout": 10 }, { "type": "command", "command": "node ./hooks/audit-restraint.mjs", "timeout": 10 }] },
+      { "matcher": "invoke_subagent", "hooks": [{ "type": "command", "command": "node ./hooks/validate-tool-call.mjs", "timeout": 10 }] },
+      { "matcher": "swarm", "hooks": [{ "type": "command", "command": "node ./hooks/validate-tool-call.mjs", "timeout": 10 }] },
+      { "matcher": "send_message", "hooks": [{ "type": "command", "command": "node ./hooks/validate-tool-call.mjs", "timeout": 10 }] },
+      { "matcher": "ask_question", "hooks": [{ "type": "command", "command": "node ./hooks/validate-tool-call.mjs", "timeout": 10 }] },
+      { "matcher": "manage_task", "hooks": [{ "type": "command", "command": "node ./hooks/validate-tool-call.mjs", "timeout": 10 }] },
+      { "matcher": "call_mcp_tool", "hooks": [{ "type": "command", "command": "node ./hooks/validate-tool-call.mjs", "timeout": 10 }] }
     ],
     "PostToolUse": [
-      { "matcher": "run_command", "hooks": [{ "type": "command", "command": "node hooks/harness-post-tool.mjs", "timeout": 10 }] },
-      { "matcher": "read_file", "hooks": [{ "type": "command", "command": "node hooks/harness-post-tool.mjs", "timeout": 10 }] },
-      { "matcher": "view_file", "hooks": [{ "type": "command", "command": "node hooks/harness-post-tool.mjs", "timeout": 10 }] },
-      { "matcher": "write_file", "hooks": [{ "type": "command", "command": "node hooks/harness-post-tool.mjs", "timeout": 10 }] },
-      { "matcher": "create_file", "hooks": [{ "type": "command", "command": "node hooks/harness-post-tool.mjs", "timeout": 10 }] },
-      { "matcher": "write_to_file", "hooks": [{ "type": "command", "command": "node hooks/harness-post-tool.mjs", "timeout": 10 }] },
-      { "matcher": "edit_file", "hooks": [{ "type": "command", "command": "node hooks/harness-post-tool.mjs", "timeout": 10 }] },
-      { "matcher": "replace_file_content", "hooks": [{ "type": "command", "command": "node hooks/harness-post-tool.mjs", "timeout": 10 }] },
-      { "matcher": "multi_replace_file_content", "hooks": [{ "type": "command", "command": "node hooks/harness-post-tool.mjs", "timeout": 10 }] },
-      { "matcher": "invoke_subagent", "hooks": [{ "type": "command", "command": "node hooks/harness-post-tool.mjs", "timeout": 10 }] },
-      { "matcher": "swarm", "hooks": [{ "type": "command", "command": "node hooks/harness-post-tool.mjs", "timeout": 10 }] },
-      { "matcher": "send_message", "hooks": [{ "type": "command", "command": "node hooks/harness-post-tool.mjs", "timeout": 10 }] },
-      { "matcher": "ask_question", "hooks": [{ "type": "command", "command": "node hooks/harness-post-tool.mjs", "timeout": 10 }] },
-      { "matcher": "search_web", "hooks": [{ "type": "command", "command": "node hooks/harness-post-tool.mjs", "timeout": 10 }] }
+      { "matcher": "run_command", "hooks": [{ "type": "command", "command": "node ./hooks/harness-post-tool.mjs", "timeout": 10 }] },
+      { "matcher": "read_file", "hooks": [{ "type": "command", "command": "node ./hooks/harness-post-tool.mjs", "timeout": 10 }] },
+      { "matcher": "write_file", "hooks": [{ "type": "command", "command": "node ./hooks/harness-post-tool.mjs", "timeout": 10 }] },
+      { "matcher": "edit_file", "hooks": [{ "type": "command", "command": "node ./hooks/harness-post-tool.mjs", "timeout": 10 }] },
+      { "matcher": "invoke_subagent", "hooks": [{ "type": "command", "command": "node ./hooks/harness-post-tool.mjs", "timeout": 10 }] },
+      { "matcher": "swarm", "hooks": [{ "type": "command", "command": "node ./hooks/harness-post-tool.mjs", "timeout": 10 }] },
+      { "matcher": "send_message", "hooks": [{ "type": "command", "command": "node ./hooks/harness-post-tool.mjs", "timeout": 10 }] },
+      { "matcher": "ask_question", "hooks": [{ "type": "command", "command": "node ./hooks/harness-post-tool.mjs", "timeout": 10 }] },
+      { "matcher": "manage_task", "hooks": [{ "type": "command", "command": "node ./hooks/harness-post-tool.mjs", "timeout": 10 }] },
+      { "matcher": "call_mcp_tool", "hooks": [{ "type": "command", "command": "node ./hooks/harness-post-tool.mjs", "timeout": 10 }] },
+      { "matcher": "search_web", "hooks": [{ "type": "command", "command": "node ./hooks/harness-post-tool.mjs", "timeout": 10 }] }
     ],
     "SessionStart": [
-      { "type": "command", "command": "node hooks/session-start.mjs", "timeout": 10 }
+      { "type": "command", "command": "node ./hooks/session-start.mjs", "timeout": 10 }
     ],
     "PreInvocation": [
-      { "type": "command", "command": "node hooks/reset-tool-chain.mjs", "timeout": 10 },
-      { "type": "command", "command": "node hooks/quad-loop-guard.mjs --event pre-invocation", "timeout": 10 }
-    ],
-    "PostInvocation": [
-      { "type": "command", "command": "node hooks/quad-loop-guard.mjs --event post-invocation", "timeout": 10 }
+      { "type": "command", "command": "node ./hooks/reset-tool-chain.mjs", "timeout": 10 },
+      { "type": "command", "command": "node ./hooks/quad-loop-guard.mjs --event pre-invocation", "timeout": 10 }
     ],
     "Stop": [
-      { "type": "command", "command": "node hooks/quad-loop-guard.mjs --event stop", "timeout": 10 }
+      { "type": "command", "command": "node ./hooks/quad-loop-guard.mjs --event stop", "timeout": 10 }
     ]
   }
 }

@@ -7,7 +7,7 @@ description: The 7-Rung Ladder of Restraint (Ponytail Pattern) for eliminating A
 
 *"The best code is the code you never wrote. Lazy about the solution, never about reading."*
 
-Before writing or modifying code in source roots (`src/**`, `handwriting_system/src/**`, `app/**`, `lib/**`) or `.agents/**`, stop at the lowest rung of the **7-Rung Ladder of Restraint** that solves the problem:
+Before writing or modifying code in source roots (`src/**`, `app/**`, `lib/**`) or `.agents/**`, stop at the lowest rung of the **7-Rung Ladder of Restraint** that solves the problem:
 
 1. **Rung 1 (YAGNI):** Reject speculative features, premature abstractions, and unneeded layers.
 2. **Rung 2 (Re-use):** Search existing codebase symbols/AST before creating anything new.

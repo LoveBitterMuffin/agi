@@ -167,7 +167,8 @@ if ($newChapterVersion -ne "unversioned" -and (Test-Path $indexPath)) {
 # 6. Run Memory Audit Verification via PSScriptRoot
 $auditScript = Join-Path $PSScriptRoot "audit-memory.ps1"
 if (Test-Path $auditScript) {
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $auditScript -RootDir $repoRoot
+    $psBin = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell.exe" }
+    & $psBin -NoProfile -ExecutionPolicy Bypass -File $auditScript -RootDir $repoRoot
     if ($LASTEXITCODE -ne 0) {
         Write-Host "[FAIL] audit-memory.ps1 failed after spec sync." -ForegroundColor Red
         exit 1

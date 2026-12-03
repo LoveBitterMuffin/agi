@@ -1,10 +1,7 @@
 ---
 name: skillify
 description: Auto-create new skills from repetitive workflows. When you notice yourself doing the same multi-step process repeatedly, extract it into a reusable SKILL.md that any agent can use.
-when_to_use: "When the user says 'make this a skill', 'create a skill for this', 'I keep doing this same thing', or when a repetitive multi-step pattern is observed. NOT for one-off tasks."
-allowed-tools: read_file, write_file, run_command
 version: 1.0.0
-effort: low
 ---
 
 # Skillify — Auto-Create Skills from Workflows
@@ -43,10 +40,8 @@ Use this template:
 ```markdown
 ---
 name: [kebab-case-name]
-description: [One sentence describing what this skill does]
-when_to_use: "[When the user asks X, works with Y files, or Z domain. NOT for A.]"
-allowed-tools: [read_file, write_file, edit_file, run_command — only what's needed]
-effort: [low | medium | high]
+description: [One sentence describing what this skill does, when to use it, and exclusions]
+version: 1.0.0
 ---
 
 # [Skill Name] — [Short Subtitle]
@@ -76,12 +71,12 @@ effort: [low | medium | high]
 
 ### Step 3: Place the Skill
 ```
-.agents/skills/[skill-name]/SKILL.md
+skills/[skill-name]/SKILL.md
 ```
 
 ### Step 4: Verify
-- [ ] Frontmatter has all required fields (name, description, when_to_use)
-- [ ] `when_to_use` clearly defines triggers AND exclusions
+- [ ] Frontmatter has all required Antigravity fields (`name`, `description`, `version`)
+- [ ] `description` clearly defines triggers AND exclusions
 - [ ] Steps are actionable, not vague
 - [ ] Skill doesn't duplicate an existing one
 
@@ -109,7 +104,7 @@ Before finalizing a new skill:
 
 | Check | Criteria |
 |---|---|
-| **Uniqueness** | No existing skill covers this (grep `.agents/skills/`) |
+| **Uniqueness** | No existing skill covers this (grep `skills/`) |
 | **Reusability** | Useful across multiple projects, not just one |
 | **Completeness** | Has overview, when to use, protocol, verification |
 | **Frontmatter** | All required fields present and accurate |

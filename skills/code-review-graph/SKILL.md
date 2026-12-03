@@ -1,10 +1,7 @@
 ---
 name: code-review-graph
 description: Token-efficient code review using Tree-sitter AST graphs and MCP. Cuts AI token usage on large codebases by computing the blast radius of changes instead of reading entire codebases. Uses a SQLite graph database for structural analysis.
-when_to_use: "When reviewing code in large codebases (500+ files), when token costs are high, when making multi-file changes with cross-module dependencies, or when working with monorepos. Also for dead code detection, architecture visualization, and refactoring previews. NOT for small projects under 200 files with isolated single-file changes."
-allowed-tools: read_file, run_command
 version: 1.0.0
-effort: medium
 ---
 
 # Code Review Graph — Token-Efficient Codebase Context via MCP
@@ -304,3 +301,20 @@ Generates markdown wiki of codebase structure — every module, its public API, 
 5. **Use `.code-review-graphignore`** for build artifacts, `node_modules`, `dist/`
 6. **Keep sessions short** — fresh sessions + graph = optimal token efficiency
 7. **Multi-repo registration** for microservice architectures
+
+---
+
+## Code Review Checklist & Severity Guide
+
+Apply this checklist across the blast radius identified by `code-review-graph` (or manual file review on `<200`-file repos):
+
+- **Correctness & Resilience:** Edge cases, empty states, timeouts, partial failures, explicit error handling (no silent catches).
+- **Security & AI Hygiene:** Input validation/sanitization, parameterized queries (no SQL/NoSQL injection), XSS/CSRF guards, zero hardcoded secrets, prompt-injection boundaries and output sanitization before critical sinks.
+- **Performance & Quality:** No N+1 queries or unnecessary loops, clear naming, DRY, early returns instead of deep nesting, small focused functions (`<=30` lines), strict types (no `any`).
+- **Testing & Docs:** Unit tests for new code/edge cases, non-obvious *why* comments, updated public API docs.
+
+### Review Comment Severity Tags
+- `🔴 BLOCKING`: Security vulnerability, data loss, or broken invariant.
+- `🟡 SUGGESTION`: Performance, maintainability, or abstraction improvement.
+- `🟢 NIT`: Minor style/naming cleanup.
+- `❓ QUESTION`: Clarifying intent or unhandled state.

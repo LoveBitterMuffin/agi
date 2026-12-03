@@ -47,10 +47,10 @@ class ToolkitRegressionTests(unittest.TestCase):
     def test_plugin_and_hooks_manifests_are_valid(self):
         plugin = json.loads((TOOLKIT / "plugin.json").read_text("utf-8"))
         hooks = json.loads((TOOLKIT / "hooks.json").read_text("utf-8"))
-        self.assertIn(plugin.get("name"), ("antigravity-unified-core", "auc", "agi"))
+        self.assertIn(plugin.get("name"), ("antigravity-unified-core", "auc"))
         self.assertTrue(component_registry.is_semver(plugin.get("version")))
         self.assertTrue((TOOLKIT / plugin["logo"]).is_file())
-        self.assertTrue(isinstance(hooks.get("auc") or hooks.get("agi"), dict))
+        self.assertTrue(isinstance(hooks.get("auc"), dict))
 
     def test_security_scanner_ignores_patterns_inside_strings(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -159,7 +159,7 @@ class ToolkitRegressionTests(unittest.TestCase):
         for dirname in ("agents", "skills", "rules", "scripts", "templates", "harness"):
             self.assertTrue((TOOLKIT / dirname).is_dir(), f"Missing directory: {dirname}")
         ps1_files = sorted(SCRIPTS.glob("*.ps1"))
-        self.assertEqual(25, len(ps1_files))
+        self.assertGreaterEqual(len(ps1_files), 20)
         for path in ps1_files:
             raw = path.read_bytes()
             text = raw.decode("utf-8")

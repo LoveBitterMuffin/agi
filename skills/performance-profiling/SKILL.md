@@ -1,8 +1,6 @@
 ---
 name: performance-profiling
 description: Performance profiling principles. Measurement, analysis, and optimization techniques.
-when_to_use: "When diagnosing performance issues, running Lighthouse audits, analyzing bundle size, or optimizing Core Web Vitals."
-allowed-tools: read_file, run_command
 version: 1.0.0
 ---
 

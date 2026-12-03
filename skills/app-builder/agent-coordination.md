@@ -61,7 +61,7 @@
 ┌─────────────────────────────────────────────────────────────┐
 │                     DEVOPS ENGINEER                          │
 │  • Environment setup                                         │
-│  • Preview deployment (`python .agents/scripts/auto_preview.py`) │
+│  • Preview deployment (`python scripts/auto_preview.py`) │
 │  • Health check & report URL                                 │
 └─────────────────────────────────────────────────────────────┘
 ```

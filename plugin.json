@@ -1,17 +1,29 @@
 {
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "antigravity-unified-core",
   "displayName": "AUC - Antigravity Unified Core",
-  "version": "1.6.1",
-  "description": "Antigravity Unified Core (AUC): Carpati 2-Layer Memory, Dynamic Inquiry Gates, Ponytail 7-Rung Restraint, Harness² CI/CD, and 24 SDLC Specialists.",
+  "version": "1.7.0",
+  "description": "Antigravity Unified Core (AUC): Carpati 3-Tier L0/L1/L2 Memory, Dynamic Inquiry Gates, Ponytail 7-Rung Restraint, Harness² CI/CD, and 24 SDLC Specialists.",
   "logo": "assets/logo.svg",
+  "license": "MIT",
+  "keywords": [
+    "antigravity",
+    "auc",
+    "carpati-memory",
+    "sdlc",
+    "multi-agent",
+    "spec-first",
+    "harness",
+    "ponytail"
+  ],
   "author": {
     "name": "LoveBitterMuffin",
     "url": "https://github.com/LoveBitterMuffin"
   },
-  "homepage": "https://github.com/LoveBitterMuffin/antigravity-unified-core",
+  "homepage": "https://github.com/LoveBitterMuffin/auc",
   "repository": {
     "type": "git",
-    "url": "https://github.com/LoveBitterMuffin/antigravity-unified-core.git"
+    "url": "https://github.com/LoveBitterMuffin/auc.git"
   },
   "suggestedPrompts": [
     "/design Design a high-conversion modern SaaS pricing page with tier toggles and dark mode",

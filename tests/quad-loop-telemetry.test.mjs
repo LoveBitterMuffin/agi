@@ -43,15 +43,16 @@ function runHook(relPath, payload, env, args = []) {
   });
 }
 
-test('AC-01: SessionStart emits official injectSteps contract for AUC v1.6.1', (t) => {
+test('AC-01: SessionStart emits official injectSteps contract matching plugin.json version', (t) => {
   const env = makeEnv(t);
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugin.json'), 'utf8'));
   const out = execFileSync(process.execPath, [path.join(ROOT, 'hooks', 'session-start.mjs')], {
     env: { ...process.env, ANTIGRAVITY_CHAIN_STATE_PATH: env.statePath, ANTIGRAVITY_WORKSPACE: env.dir },
     encoding: 'utf8'
   });
   const parsed = JSON.parse(out);
   const msg = parsed?.injectSteps?.[0]?.systemMessage?.systemMessage || '';
-  assert.match(msg, /v1\.[56]\.\d+ active/);
+  assert.ok(msg.includes(`v${pkg.version} active`));
   assert.match(msg, /Quad-Loop Execution Telemetry/);
 });
 
@@ -75,7 +76,7 @@ test('AC-01: evaluatePreInvocation injects live metrics and single-shot user_mar
   withEnv(env, () => {
     recordToolCall({ toolName: 'run_command', payload: { conversationId: 'c1', lastUserInput: 'go' }, filePath: env.statePath });
     const first = evaluatePreInvocation({ conversationId: 'c1', lastUserInput: 'go', transcriptPath: env.transcriptPath });
-    const msg = first.injectSteps[0]?.systemMessage?.systemMessage || first.injectSteps[0]?.ephemeralMessage || '';
+    const msg = first.injectSteps[0]?.systemMessage?.systemMessage || '';
     assert.match(msg, /chainCalls=1, incidents=2/);
     assert.equal(first.injectSteps.length, 1);
 

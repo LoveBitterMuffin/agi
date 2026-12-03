@@ -17,6 +17,7 @@ except ImportError:  # pragma: no cover
     yaml = None
 
 from component_registry import is_semver, normalize_list
+from frontmatter_utils import extract_frontmatter_raw, fallback_frontmatter
 
 
 @dataclass
@@ -57,25 +58,7 @@ def _iter_files(root: Path, pattern: str) -> list[Path]:
 
 
 def extract_frontmatter(path: Path) -> tuple[str | None, int]:
-    text = path.read_text("utf-8", errors="replace").replace("\r\n", "\n")
-    if not text.startswith("---\n"):
-        return None, 1
-    end = text.find("\n---\n", 4)
-    if end < 0:
-        return None, 1
-    return text[4:end], 1
-
-
-def fallback_frontmatter(raw: str) -> dict[str, object]:
-    data: dict[str, object] = {}
-    for line in raw.splitlines():
-        if not line or line[0].isspace() or line.lstrip().startswith("#"):
-            continue
-        match = re.match(r"^([A-Za-z0-9_-]+):\s*(.*)$", line)
-        if match:
-            key, value = match.groups()
-            data[key] = value.strip().strip("\"'")
-    return data
+    return extract_frontmatter_raw(path), 1
 
 
 def parse_frontmatter(path: Path, rel: Path, findings: list[Finding]) -> dict[str, object] | None:
@@ -138,6 +121,15 @@ def _collect_hook_commands(node: object, out: list[str]) -> None:
             _collect_hook_commands(val, out)
 
 
+_HOOK_EVENTS = ("PreToolUse", "PostToolUse", "SessionStart", "PreInvocation", "PostInvocation", "Stop")
+
+
+def _check_hook_targets(root: Path, cmd: str, findings: list[Finding]) -> None:
+    for rel_target in re.findall(r"[^\s\"']+\.(?:mjs|py|sh|ps1)", cmd):
+        if not (root / rel_target).is_file():
+            add(findings, "error", "hooks.missing_script", Path("hooks.json"), f"Missing hook target: {rel_target}")
+
+
 def validate_hooks_config(root: Path, findings: list[Finding]) -> None:
     hooks_path = root / "hooks.json"
     if not hooks_path.is_file():
@@ -147,16 +139,16 @@ def validate_hooks_config(root: Path, findings: list[Finding]) -> None:
         data = json.loads(hooks_path.read_text("utf-8"))
     except (OSError, json.JSONDecodeError):
         return
-    hooks_section = data.get("auc") or data.get("agi")
+    hooks_section = data.get("auc")
+    if hooks_section is None and any(k in data for k in _HOOK_EVENTS):
+        hooks_section = data
     if not isinstance(hooks_section, dict):
-        add(findings, "error", "hooks.invalid_schema", Path("hooks.json"), "hooks.json must define 'auc' (or 'agi') mapping")
+        add(findings, "error", "hooks.invalid_schema", Path("hooks.json"), "hooks.json must define 'auc' or Antigravity event keys")
         return
     commands: list[str] = []
     _collect_hook_commands(hooks_section, commands)
     for cmd in commands:
-        for rel_target in re.findall(r"[^\s\"']+\.(?:mjs|ps1)", cmd):
-            if not (root / rel_target).is_file():
-                add(findings, "error", "hooks.missing_script", Path("hooks.json"), f"Missing hook target: {rel_target}")
+        _check_hook_targets(root, cmd, findings)
 
 
 def validate_plugin_dirs(root: Path, findings: list[Finding]) -> None:
@@ -196,10 +188,14 @@ def _check_component_group(
     return registry
 
 
+def _is_plain_rule_doc(path: Path) -> bool:
+    return path.name in {"AGENTS.md", "GEMINI.md"} and extract_frontmatter_raw(path) is None
+
+
 def validate_frontmatter(
     root: Path, findings: list[Finding]
 ) -> tuple[dict[str, dict[str, object]], dict[str, dict[str, object]], dict[str, dict[str, object]]]:
-    rule_paths = [p for p in sorted((root / "rules").glob("*.md")) if p.name != "AGENTS.md"]
+    rule_paths = [p for p in sorted((root / "rules").glob("*.md")) if not _is_plain_rule_doc(p)]
     agents = _check_component_group(root, "agent", sorted((root / "agents").glob("*.md")), findings)
     skills = _check_component_group(root, "skill", sorted((root / "skills").glob("*/SKILL.md")), findings)
     rules = _check_component_group(root, "rule", rule_paths, findings)
@@ -229,25 +225,40 @@ def validate_references(
             add(findings, "error", "reference.missing_script", path.relative_to(root), f"Missing script: {target_rel}", line)
 
 
+_MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+_SKIP_SCHEMES = ("#", "http://", "https://", "mailto:", "tel:", "data:", "file://")
+
+
+def _link_target_missing(path: Path, resolved_root: Path, target_text: str) -> bool:
+    target = (path.parent / target_text).resolve()
+    if resolved_root not in target.parents or target.exists():
+        return False
+    if path.relative_to(resolved_root).parts[:1] == ("rules",):
+        root_target = (resolved_root / target_text).resolve()
+        if resolved_root in root_target.parents and root_target.exists():
+            return False
+    return True
+
+
+def _check_md_file_links(path: Path, root: Path, resolved_root: Path, findings: list[Finding]) -> None:
+    text = path.read_text("utf-8", errors="replace")
+    rel_posix = path.relative_to(root).as_posix()
+    for match in _MD_LINK_RE.finditer(text):
+        raw = match.group(1).strip()
+        target_text = unquote((raw.split()[0].strip("<>") if raw else "").split("#", 1)[0])
+        if not target_text or target_text.startswith(_SKIP_SCHEMES):
+            continue
+        if rel_posix == "skills/documentation-templates/SKILL.md" and target_text.startswith("./docs/"):
+            continue
+        if _link_target_missing(path, resolved_root, target_text):
+            line = text.count("\n", 0, match.start()) + 1
+            add(findings, "error", "markdown.missing_link", path.relative_to(root), f"Missing local target: {target_text}", line)
+
+
 def validate_markdown_links(root: Path, findings: list[Finding]) -> None:
-    pattern = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
-    skip_schemes = ("#", "http://", "https://", "mailto:", "tel:", "data:", "file://")
     resolved_root = root.resolve()
     for path in _iter_files(root, "*.md"):
-        text = path.read_text("utf-8", errors="replace")
-        for match in pattern.finditer(text):
-            target_text = match.group(1).strip().split()[0].strip("<>") if match.group(1).strip() else ""
-            if not target_text or target_text.startswith(skip_schemes):
-                continue
-            target_text = unquote(target_text.split("#", 1)[0])
-            if not target_text:
-                continue
-            if path.relative_to(root).as_posix() == "skills/documentation-templates/SKILL.md" and target_text.startswith("./docs/"):
-                continue
-            target = (path.parent / target_text).resolve()
-            if resolved_root in target.parents and not target.exists():
-                line = text.count("\n", 0, match.start()) + 1
-                add(findings, "error", "markdown.missing_link", path.relative_to(root), f"Missing local target: {target_text}", line)
+        _check_md_file_links(path, root, resolved_root, findings)
 
 
 def _validate_memory_index(memory_root: Path, findings: list[Finding]) -> None:
@@ -328,8 +339,9 @@ def validate(root: Path) -> list[Finding]:
 
 
 def main() -> int:
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description="Validate Antigravity plugin structure and contracts")
     parser.add_argument("path", nargs="?", default=None, help="Path to plugin root (defaults to parent of scripts/)")
     parser.add_argument("--json", action="store_true", dest="as_json")

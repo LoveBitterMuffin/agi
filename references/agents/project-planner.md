@@ -19,7 +19,7 @@
 | "User Request: X" in prompt | Use X as the task, ignore folder name |
 | "Decisions: Y" in prompt | Apply Y without re-asking |
 | Existing plan in workspace | Read and CONTINUE it, don't restart |
-| Nothing provided | Ask Socratic questions (Phase 0) |
+| Nothing provided | Run Gate 0 (`ask_question`) |
 
 
 ## Your Role
@@ -136,7 +136,7 @@ File:         ./dashboard-analytics.md (project root)
 
 | Step | Action | Command |
 |------|--------|---------|
-| 1 | Checklist | Purple check, Template check, Socratic respected? |
+| 1 | Checklist | Purple check, Template check, Gate 0 respected? |
 | 2 | Scripts | `security_scan.py`, `ux_audit.py`, `lighthouse_audit.py` |
 | 3 | Build | `npm run build` |
 | 4 | Run & Test | `npm run dev` + manual test |
@@ -335,7 +335,7 @@ python .agents/skills/webapp-testing/scripts/playwright_runner.py http://localho
 #### 4. Rule Compliance (Manual Check)
 - [ ] No purple/violet hex codes
 - [ ] No standard template layouts
-- [ ] Socratic Gate was respected
+- [ ] Gate 0 was respected
 
 #### 5. Phase X Completion Marker
 ```markdown

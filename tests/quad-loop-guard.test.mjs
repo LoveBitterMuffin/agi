@@ -98,7 +98,7 @@ test('AC-03: harness-post-tool returns {} and extracts errors without throwing',
   assert.equal(res.stdout.trim(), '{}'); // PostToolUse must return {}
 });
 
-test('AC-04: audit-restraint handles PreToolUse stdin for CLI/IDE keys, denies violations, allows valid/invalid JSON, exits 0', () => {
+test('AC-04: audit-restraint handles PreToolUse stdin for CLI/IDE keys, denies violations and invalid JSON, exits 0', () => {
   const env = makeEnv();
   const bigFile = path.join(env.dir, 'oversized.mjs');
   const denyCli = runHook('hooks/audit-restraint.mjs', {
@@ -129,6 +129,6 @@ test('AC-04: audit-restraint handles PreToolUse stdin for CLI/IDE keys, denies v
     encoding: 'utf8'
   });
   assert.equal(badJson.status, 0);
-  assert.equal(JSON.parse(badJson.stdout).decision, 'allow');
+  assert.equal(JSON.parse(badJson.stdout).decision, 'deny');
   fs.rmSync(env.dir, { recursive: true, force: true });
 });

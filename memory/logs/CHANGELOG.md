@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.7.0] - 2026-12-03
+### Changed (`SPEC-2026-004`)
+- **Plugin & Rules Alignment:** Updated `plugin.json` (`1.7.0`, `$schema`, `license`, `keywords`, `github.com/LoveBitterMuffin/auc` URLs, 3-Tier L0/L1/L2 description), purged legacy donor-repo paths and nonexistent tool refs from `rules/**`, fixed relative memory links and `../references/mcp-catalog.md`, aligned `sub-agent-*` kebab-case UI/UX roster and `harness/run-harness.mjs` references, and removed redundant `rules/references/subagent-contracts.md`.
+- **Memory Synchronization:** Unified `memory/` on 3-Tier Carpati Memory (`L0/L1/L2`), expanded [Index.md](../Index.md) and [MOC.md](../MOC.md), linked `RAW-2026-001` in [000_overview.md](../wiki/chapters/000_overview.md) (`1.0.1`), and logged `[LRN-2026-001]` in [099_learnings.md](../wiki/chapters/099_learnings.md) (`1.0.1`).
+- **Root Docs & Hygiene:** Removed stale `auc-v1.6.0-architecture-report.md` and updated `README.md`, `CHANGELOG.md`, and `.gitignore`.
+
 ## [1.6.1] - 2026-12-03
 ### Added (`SPEC-2026-003`)
 - **AC-01 / AC-02 / AC-03 / AC-05:** Updated `scripts/audit-code.ps1` (`status --porcelain -uall` and non-Git UI/RU-locale directory scan), wired `auditUiContent` into `hooks/harness-post-tool.mjs` with incident logging and `injectSteps` feedback, added `--print` CLI to `scripts/dom-audit-snippet.mjs`, and expanded `tests/audit-ui.test.mjs`.

@@ -15,7 +15,7 @@ description: Taste canon (CH-098), anti-slop craft, contextual RL preference loo
 - **Literary Craft (RU/EN):** Active verbs, concrete nouns, varied sentence cadence; prune passive nominalizations and throat-clearing intros.
 
 ## 3. Contextual RL Loop & Runtime Persistence
-- **Pre-Flight:** Read [098_taste_canon.md](file:///./memory/wiki/chapters/098_taste_canon.md) and check `data/taste-canon.json` (or `.agents/data/taste-canon.json` in workspace); use Gate 0 (`ask_question`) if direction/tone is ambiguous.
+- **Pre-Flight:** Read [098_taste_canon.md](memory/wiki/chapters/098_taste_canon.md) and check `data/taste-canon.json` (or `.agents/data/taste-canon.json` in workspace); use Gate 0 (`ask_question`) if direction/tone is ambiguous.
 - **Post-Delivery Poll:** Close creative/UI/editorial work with a `2–4` option `ask_question` poll (`(Recommended)` Reinforce `+1`, Pivot `0`, Penalize `-1`).
 - **Persistence:** Record signals via `scripts/record-taste.mjs` or `scripts/record-taste.ps1` (`--polarity` / `-Polarity` `+1|0|-1`), updating `memory/wiki/chapters/098_taste_canon.md`, `~/.gemini/antigravity/taste-ledger.json`, and `memory/taste-ledger.json`.
 

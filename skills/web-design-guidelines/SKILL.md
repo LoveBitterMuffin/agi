@@ -1,13 +1,7 @@
 ---
 name: web-design-guidelines
 description: Review UI code for Web Interface Guidelines compliance. Use when asked to "review my UI", "check accessibility", "audit design", "review UX", or "check my site against best practices".
-when_to_use: "When auditing web UI for best practices, checking accessibility, or reviewing design against Web Interface Guidelines."
-allowed-tools: read_file, run_command, search_web
 version: 1.0.0
-metadata:
-  author: vercel
-  version: "1.0.0"
-  argument-hint: <file-or-pattern>
 ---
 
 # Web Interface Guidelines
@@ -29,7 +23,7 @@ Fetch fresh guidelines before each review:
 https://raw.githubusercontent.com/vercel-labs/web-interface-guidelines/main/command.md
 ```
 
-Use WebFetch to retrieve the latest rules. The fetched content contains all the rules and output format instructions.
+Use `search_web` (or `read_file` for local files) to retrieve the latest rules. The fetched content contains all the rules and output format instructions.
 
 ## Usage
 

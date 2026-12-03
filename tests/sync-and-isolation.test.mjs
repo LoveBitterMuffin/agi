@@ -108,7 +108,8 @@ test('SessionStart is non-mutating for third-party repos without .agents and inc
   assert.equal(fs.existsSync(path.join(repoDir, 'AGENTS.md')), false);
   const msg = JSON.parse(res.stdout)?.injectSteps?.[0]?.systemMessage?.systemMessage || '';
   assert.ok(msg.includes(path.join(PLUGIN_ROOT, 'scripts')));
-  assert.match(msg, /24 SDLC agents, 70 skills loaded/);
+  const skillDirs = fs.readdirSync(path.join(PLUGIN_ROOT, 'skills'), { withFileTypes: true }).filter((d) => d.isDirectory() && fs.existsSync(path.join(PLUGIN_ROOT, 'skills', d.name, 'SKILL.md'))).length;
+  assert.ok(msg.includes(`24 SDLC agents, ${skillDirs} skills loaded`));
 
   fs.mkdirSync(path.join(repoDir, '.agents'), { recursive: true });
   const resWithAgents = spawnSync(process.execPath, [path.join(PLUGIN_ROOT, 'hooks', 'session-start.mjs')], {

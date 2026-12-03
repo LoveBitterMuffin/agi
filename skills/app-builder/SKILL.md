@@ -1,8 +1,6 @@
 ---
 name: app-builder
 description: Main application building orchestrator. Creates full-stack applications from natural language requests. Determines project type, selects tech stack, coordinates agents.
-when_to_use: "When creating a new full-stack application from scratch, selecting tech stack, or scaffolding project structure. Use with /create workflow."
-allowed-tools: read_file, write_file, edit_file, run_command, invoke_subagent
 version: 1.1.0
 ---
 

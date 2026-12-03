@@ -4,10 +4,17 @@ Conversion Script: React Best Practices → .agents Format
 Merges 59 individual rules into 8 grouped section files
 """
 
+import argparse
 import os
 import re
+import sys
 from pathlib import Path
 from typing import Dict, List, Tuple
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 # Section metadata from _sections.md
 SECTIONS = {
@@ -182,41 +189,31 @@ This section contains **{len(rules)} rules** focused on {section_title.lower()}.
     print(f"[OK] Generated: {output_file.name} ({len(rules)} rules)")
 
 
-def main():
-    """Main conversion function"""
-    # Paths
-    base_dir = Path(__file__).parent.parent.parent.parent.parent
-    rules_dir = base_dir / "others/agent-skills/skills/react-best-practices/rules"
-    output_dir = base_dir / ".agents/skills/react-best-practices"
+def main() -> int:
+    """Main conversion function."""
+    plugin_root = Path(__file__).resolve().parent.parent
+    parser = argparse.ArgumentParser(description="Merge React best-practice rule markdown files into section guides")
+    parser.add_argument("--rules-dir", type=Path, default=plugin_root / "rules", help="Directory containing source rule .md files")
+    parser.add_argument("--output-dir", type=Path, default=plugin_root, help="Output directory for merged section files")
+    args = parser.parse_args()
 
+    rules_dir = args.rules_dir.resolve()
+    output_dir = args.output_dir.resolve()
     print(f"[*] Reading rules from: {rules_dir}")
-    print(f"[*] Output to: {output_dir}")
-    print()
-
-    # Check if rules directory exists
-    if not rules_dir.exists():
+    print(f"[*] Output to: {output_dir}\n")
+    if not rules_dir.is_dir():
         print(f"[ERROR] Rules directory not found: {rules_dir}")
-        return
+        return 1
 
-    # Group rules
-    print("[*] Grouping rules by section...")
+    output_dir.mkdir(parents=True, exist_ok=True)
     grouped_rules = group_rules_by_section(rules_dir)
-
-    # Stats
     total_rules = sum(len(rules) for rules in grouped_rules.values())
-    print(f"[*] Found {total_rules} total rules")
-    print()
-
-    # Generate section files
-    print("[*] Generating section files...")
-    for section_prefix in SECTIONS.keys():
-        rules = grouped_rules[section_prefix]
-        generate_section_file(section_prefix, rules, output_dir)
-
-    print()
-    print("[SUCCESS] Conversion complete!")
-    print(f"[*] Generated 8 section files from {total_rules} rules")
+    print(f"[*] Found {total_rules} total rules\n[*] Generating section files...")
+    for section_prefix in SECTIONS:
+        generate_section_file(section_prefix, grouped_rules[section_prefix], output_dir)
+    print(f"\n[SUCCESS] Conversion complete!\n[*] Generated {len(SECTIONS)} section files from {total_rules} rules")
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())
